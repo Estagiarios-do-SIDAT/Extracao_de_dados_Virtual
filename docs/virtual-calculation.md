@@ -180,7 +180,7 @@ Todos em horário do Brasil (UTC−3), a partir dos campos em epoch do SDM.
 | Coluna | Origem |
 |---|---|
 | `Data/Hora Abertura` | `call_req.open_date` (registro do chamado) |
-| `Data Entrada Grupo Virtual TI` | primeira entrada na Virtual TI: a primeira transferência de grupo para `Fornecedores - Virtual`; se nasceu na Virtual TI, a abertura |
+| `Data Entrada Grupo Virtual TI` | primeira entrada na Virtual TI: a primeira transferência de grupo para `Fornecedores - Virtual`; se nasceu na Virtual TI, a abertura. É informativa: com saída e reentrada, os tempos somam as janelas de posse (7.1), e não o intervalo a partir desta data |
 | `Data/Hora Início Atendimento` | primeira passagem para **`Em andamento`** (evento `ST`/`RE`) feita **enquanto o chamado está no grupo Virtual TI**: a captura da Decision. Sem ela, a primeira atividade registrada na posse; sem atividade, a entrada na Virtual TI |
 | `Data/Hora Resolução` | `call_req.resolve_date`, gravado quando o chamado vai para `Em homologação` (evento `RE`) |
 | `Data/Hora Fechamento` | `call_req.close_date`, gravado no encerramento do chamado (evento `CL`, em geral pela automação, dias depois da resolução) |
@@ -340,7 +340,22 @@ Exemplos:
   20/05 09:18:46 reentrada -> 21/05 10:10:04    janela 2 (até a Resolução)
   Tini 0:24:20 (6:34 da janela 1 + 17:46 da janela 2, até o Início)
   Tsol 24:33:32 (só em Em andamento; os 24:20 em Aguarda atendimento são parada)
+
+1731379  COI -> Virtual TI -> COI -> Virtual TI (Solicitação P3, Horário TCU)
+  13/09 17:01:41 abertura (COI)
+  17/09 09:21:53 entrada -> 13:07:48 saída para o COI    janela 1: 3:45:55
+  21/09 10:31:55 reentrada -> 10:34:10 Início            janela 2: 0:02:15
+  Tini 3:48:10, todo no Horário TCU
+  de 17/09 13:07:48 a 21/09 10:31:55 o chamado esteve no COI e não conta
 ```
+
+`Data Entrada Grupo Virtual TI` mostra a **primeira** entrada; o `Tini` soma as
+janelas de posse até o Início. Quando o chamado sai e volta antes do Início, o
+intervalo entre essas duas datas é maior que o `Tini`, e a diferença é o tempo
+em outro grupo. No 1731379, a contagem contínua de 17/09 09:21:53 a 21/09
+10:34:10 no Horário TCU daria 25:12:17; os 21:24:07 a mais são o Horário TCU em
+que o chamado esteve no COI (17/09 13:07:48–20:00, 18/09 inteiro e 21/09
+08:00–10:31:55).
 
 ### 7.2 Tempo de Atendimento (Tsol) e Tempo Parada Contagem NMS
 

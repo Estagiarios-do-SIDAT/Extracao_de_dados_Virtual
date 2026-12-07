@@ -1289,3 +1289,82 @@ outras 40 colunas e todos os cálculos ficaram iguais. Novo SHA256 LF do bloco
 `MOTOR VIRTUAL_TI`:
 `ebfe93195566769054c2f9d0ede8cdd44f374db5b2936a2bf0196c1551ef958a`. No PBIX, conferir visuais, filtros e
 medidas que usam `Indicador de Agendamento`.
+
+### 2026-12-07 — questionamento do Tini do SDM 1731379 (sem mudança de regra)
+
+Questionamento: o chamado entrou no grupo em 17/09 e o atendimento começou em
+21/09; por que o `Tini (h)` é 3:48:10? **O valor está correto.** O `Tini` soma
+só as janelas de posse da Virtual TI até o Início. A `Data Entrada Grupo
+Virtual TI` é a primeira entrada e é informativa: com saída e reentrada, o
+tempo entre as duas não entra (regra de 7.1).
+
+Logs do `act_log`, extraídos só com leitura:
+
+| Início | Fim | Grupo | Status | Duração | Contabilizado | Desconsiderado | Justificativa |
+|---|---|---|---|---|---|---|---|
+| 13/09 17:01:41 (abertura) | 17/09 09:21:53 | COI | Em andamento; Agendado desde 13/09 17:28:04 | — | 0 | todo | fora da posse |
+| 17/09 09:21:53 (TR COI → Virtual) | 17/09 13:07:48 (TR Virtual → COI) | Virtual TI | Agendado | 3:45:55 | 3:45:55 | 0 | posse; todo em horário TCU |
+| 17/09 13:07:48 | 21/09 10:31:55 | COI | Agendado; 21/09 10:31:36 "Agendado → Em andamento" feito no COI; 10:31:55 "Em andamento → Aguarda" | — | 0 | todo | fora da posse |
+| 21/09 10:31:55 (TR COI → Virtual) | 21/09 10:34:10 (ST "Aguarda → Em andamento" = Início) | Virtual TI | Aguarda atendimento | 0:02:15 | 0:02:15 | 0 | posse até o Início |
+
+Total: 3:45:55 + 0:02:15 = **3:48:10**, igual ao `Tini` e às `Horas Horário
+TCU Resposta`. Meta 4h, `Atende`.
+
+Reconciliação, segundo a segundo:
+
+- A contagem contínua de 17/09 09:21:53 a 21/09 10:34:10, em horário TCU, dá
+  25:12:17.
+- A diferença de 21:24:07 é o horário TCU em que o chamado estava no COI:
+  - 17/09 13:07:48 a 20:00 = 6:52:12;
+  - 18/09 = 12:00:00;
+  - 21/09 08:00 a 10:31:55 = 2:31:55.
+
+A consulta de referência reproduz o chamado inteiro:
+
+| Coluna | Valor |
+|---|---|
+| `Tsol` | 270:35:17 |
+| `Excesso Resolução` | 54:35:17 |
+| `Indice FARC` | 10,917611 (a resolução é outro assunto) |
+| `Tempo Parada Contagem NMS` | 3:48:10 |
+| `Tempo Total Virtual TI` | 274:23:27 |
+| `Houve Agendamento` | `Não` (o Agendado foi posto no COI, fora da posse) |
+
+Mesma lógica nos três lugares:
+
+- consulta individual, consulta do painel e `.m`: o `.m` do repositório está
+  em sincronia com o SQL de referência;
+- painel em uso (cópia do SharePoint, atualizado em 16/11/2026, backup
+  `0088136C`): o M embutido é **idêntico** a
+  `powerbi/consulta_virtual_ti_power_bi.m`, e o 1731379 aparece com os mesmos
+  valores. O painel foi aberto só para leitura e fechado sem salvar.
+
+Outros chamados com o mesmo comportamento: de 01/2025 a 08/12/2026, 338 linhas
+e 338 SDMs distintos. 8 têm `Tini` menor que Início − Entrada:
+
+- 1675872, 1701511, 1702424, 1712105;
+- 1719182 e 1732031 (mesmo lote; `Tini` 1:32:58);
+- 1731379 e 1745283.
+
+Todos foram reconciliados de forma independente pelos eventos `TR` (saída e
+reentrada). Diferença zero nos 8.
+
+Auditoria preventiva:
+
+- 11 eventos `SOLN`, nenhum no padrão corrigido na A2B. A regra da A2B **não**
+  foi trazida: no Virtual TI todo `SOLN` já pausa.
+- Duas divergências destino/origem sem `SOLN`, nenhuma com impacto:
+  - 1735198: mudança implícita logo depois de sair da posse (10:57:15);
+  - 1738590: divergência no COI, antes da entrada.
+- 17 pares de eventos no mesmo segundo, resolvidos pela ordem de `act_log.id`.
+
+Mudanças: só documentação. Nenhum SQL, `.m`, PBIX ou regra mudou; o SHA256 do
+bloco `MOTOR VIRTUAL_TI` continua o mesmo.
+
+- `docs/virtual-calculation.md`: tabela da seção 4 (`Data Entrada` é
+  informativa) e exemplo do 1731379 em 7.1.
+- `powerbi/powerbi-query.md`: linhas do `Tini` e da `Data Entrada` com o
+  esclarecimento.
+
+O HTML da Documentação do painel já dizia que o `Tini` exclui o tempo em outros
+grupos e que a `Data Entrada` é a primeira entrada; por isso não mudou.

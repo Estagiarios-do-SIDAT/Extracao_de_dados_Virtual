@@ -99,7 +99,7 @@ todos os chamados resolvidos na janela.
 | 7 | Data/Hora Início Atendimento | Primeiro Atendimento (congelado) |
 | 8 | Data/Hora Resolução | data e hora (Brasil) |
 | 9 | Data/Hora Fechamento | data e hora (Brasil) |
-| 10 | Tini (h) | Tempo Primeiro Atendimento, `[h]:mm:ss` (congelado) |
+| 10 | Tini (h) | Tempo Primeiro Atendimento, `[h]:mm:ss` (congelado): soma das janelas de posse até o Início; o tempo em outro grupo não conta |
 | 11 | Tsol (h) | Tempo de Atendimento, `[h]:mm:ss` (posse em status ativo) |
 | 12 | Horas Horário TCU Resposta (h) | `[h]:mm:ss` |
 | 13 | Horas Fora Horário TCU Resposta (h) | `[h]:mm:ss` |
@@ -119,7 +119,7 @@ todos os chamados resolvidos na janela.
 | 27 | Responsável Abertura | texto |
 | 28 | Responsável Atendimento | texto |
 | 29 | Item de Configuração | texto |
-| 30 | Data Entrada Grupo Virtual TI | data e hora (Brasil) |
+| 30 | Data Entrada Grupo Virtual TI | data e hora (Brasil) da **primeira** entrada na Virtual TI. Informativa: se o chamado sai e volta antes do Início, o intervalo até o Início é maior que o `Tini (h)` (ex.: 1731379, `docs/virtual-calculation.md`, 7.1) |
 | 31 | Tempo Parada Contagem NMS (h) | `[h]:mm:ss`: posse até a resolução em status que pausam |
 | 32 | Meta Primeiro Atendimento | `Atende` / `Não Atende` / `N/A` |
 | 33 | Indicador Reabertura | `Sim` / `Não` |
