@@ -24,7 +24,7 @@ cópia do repositório nas consultas de `queries/` e o mesmo arquivo no
 SharePoint no Power BI.
 
 Este repositório atende **somente a Virtual TI** (no SDM, grupo
-`Fornecedores - Virtual`). Decision, A2B/Protect4 e COI têm repositórios
+`Fornecedores - Virtual`). Decision, Protect4 e COI têm repositórios
 próprios.
 
 ## Estrutura
@@ -46,7 +46,7 @@ próprios.
 │   └── feriados.ps1                                leitura e validação do calendário (uso interno)
 ├── docs/
 │   ├── virtual-calculation.md                      regras de cálculo e rastreabilidade
-│   └── feriados.txt                                calendário de feriados e pontos facultativos (igual na Virtual TI, Decision e A2B)
+│   └── feriados.txt                                calendário de feriados e pontos facultativos (igual na Virtual TI, Decision e Protect4)
 ├── project-context/
 │   └── VIRTUAL-HISTORICO-CONTEXTO-MESTRE.md        contexto de manutenção
 ├── support/                                        consultas auxiliares de investigação
@@ -100,11 +100,13 @@ Em resumo:
 - **Primeiro atendimento (congelado):** `Data/Hora Início Atendimento` é o
   primeiro `Em andamento` dentro da posse (sem ele, a primeira atividade
   registrada na posse; sem atividade, a entrada); `Tini (h)` (Tempo Primeiro
-  Atendimento) é o tempo de posse até ele.
+  Atendimento) é o tempo de posse até ele, **menos o tempo em `Agendado`**
+  nessa posse (desde 2026-12-08; o agendamento não é início de atendimento).
 - **Tempo de Atendimento:** `Tsol (h)` é o tempo de posse até a resolução,
   contando só os status ativos `Em andamento`, `Aberto, aguarda atendimento` e
   `Reaberto` (lista explícita, e não `cr_stat.hold`); os demais (`Aguarda
-  atendimento`, `Agendado`, solução registrada...) pausam e vão para
+  atendimento`, `Agendado`, solução registrada com evidência de mudança de
+  status...) pausam e vão para
   `Tempo Parada Contagem NMS (h)`. `Tempo Total Virtual TI` é a soma dos dois:
   a posse até a resolução, em qualquer status (informativo).
 - **Excesso e índices:** excesso = tempo − meta, quando positivo, por chamado.
@@ -133,7 +135,7 @@ Em resumo:
   o fechamento (`close_date`) nem substitui a `Data/Hora Resolução`.
 - **Horário TCU:** 08:00–20:00, segunda a sexta, fora dos feriados e pontos
   facultativos do calendário do TCU (`docs/feriados.txt`, o mesmo da Decision e
-  da A2B).
+  da Protect4).
 
 A regra completa está em [`docs/virtual-calculation.md`](docs/virtual-calculation.md).
 
@@ -173,7 +175,7 @@ período, colunas, SharePoint, privacidade, gateway, checklist) e
 
 Os feriados e pontos facultativos ficam no **calendário**
 [`docs/feriados.txt`](docs/feriados.txt), e não no SQL. É um calendário só, o
-do TCU (Portarias do TCU de cada ano), igual para Virtual TI, Decision e A2B.
+do TCU (Portarias do TCU de cada ano), igual para Virtual TI, Decision e Protect4.
 O arquivo é texto simples, com duas seções: `## Feriados Fixos` (`DD-MM`, valem
 todo ano) e `## Feriados móveis/diferenciados e pontos facultativos`
 (`DD-MM-AAAA`, valem só no ano). Regras completas em
@@ -182,7 +184,7 @@ todo ano) e `## Feriados móveis/diferenciados e pontos facultativos`
 Para incluir um feriado: editar o `feriados.txt` no SharePoint e salvar; a
 próxima atualização do relatório já usa a lista nova, sem mudar o SQL nem
 republicar. Manter igual o `docs/feriados.txt` dos repositórios
-Virtual TI, Decision e A2B e a cópia em
+Virtual TI, Decision e Protect4 e a cópia em
 `Documentos e Relatórios/feriados.txt`, e conferir com
 `tools/verificar_feriados.ps1`.
 

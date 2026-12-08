@@ -28,7 +28,7 @@ pre{font-family:Consolas,monospace;background:#f6f8fa;padding:8px 10px;overflow-
 <div class='pagina'>
 
 <h1>Painel FAIA e FARC — Virtual TI</h1>
-<p class='sub'>Como a fonte de dados deste painel funciona e como mantê-la. Atualizado em 07/10/2026.</p>
+<p class='sub'>Como a fonte de dados deste painel funciona e como mantê-la. Atualizado em 08/12/2026.</p>
 
 <div class='nota'><b>Em uma linha:</b> o painel mostra os chamados atendidos pela Virtual TI (no SDM, grupo <code>Fornecedores - Virtual</code>) dos últimos 12 meses até hoje, um por linha, com o tempo do primeiro atendimento, o tempo de atendimento, as metas do contrato e os índices FAIA e FARC.</div>
 
@@ -75,7 +75,7 @@ powerbi/consulta_virtual_ti_power_bi.m     (Power BI: últimos 12 meses + feriad
 
 <h2>5. Como funciona o calendário</h2>
 <ul>
-<li>O arquivo usado é o <b>feriados.txt</b>: no SharePoint para o painel; a cópia versionada é docs/feriados.txt. É o mesmo calendário do TCU para Virtual TI, Decision e A2B.</li>
+<li>O arquivo usado é o <b>feriados.txt</b>: no SharePoint para o painel; a cópia versionada é docs/feriados.txt. É o mesmo calendário do TCU para Virtual TI, Decision e Protect4.</li>
 <li>Duas seções: <b>Feriados Fixos</b> (formato DD-MM, valem todo ano) e <b>Feriados móveis/diferenciados e pontos facultativos</b> (formato DD-MM-AAAA, valem só naquele ano). A Paixão de Cristo (feriado nacional) e os pontos facultativos (Carnaval, Quarta-Feira de Cinzas, Corpus Christi, emendas e vésperas) ficam juntos porque têm o mesmo efeito no cálculo; a classificação segue a Portaria do TCU.</li>
 <li>Cada data <b>sozinha na linha</b>: uma data com comentário na mesma linha é ignorada sem aviso. Não crie, renomeie nem traduza os três títulos de seção (linhas que começam com ##).</li>
 <li>Uma data cadastrada fica inteira fora do Horário TCU. Sábado e domingo nunca estão no Horário TCU.</li>
@@ -129,8 +129,8 @@ powerbi/consulta_virtual_ti_power_bi.m     (Power BI: últimos 12 meses + feriad
 <h2>11. Tempos</h2>
 <ul>
 <li><b>Primeiro Atendimento</b> (coluna Data/Hora Início Atendimento): a primeira vez que a Virtual TI põe o chamado <b>Em andamento</b> enquanto ele está no grupo dela. Sem isso, a primeira atividade registrada na posse; sem atividade, a entrada no grupo.</li>
-<li><b>Tempo Primeiro Atendimento</b> (coluna Tini (h)): o tempo em que o chamado esteve com a Virtual TI até o primeiro atendimento. O tempo em outro grupo não conta.</li>
-<li><b>Tempo de Atendimento</b> (coluna Tsol (h)): o tempo com a Virtual TI até a resolução, só nos status ativos (Em andamento, Aberto aguarda atendimento e Reaberto). Os demais status (Aguarda atendimento, Agendado, solução registrada...) pausam a contagem e vão para Tempo Parada Contagem NMS (h). Saídas do grupo param o relógio; reentradas o religam.</li>
+<li><b>Tempo Primeiro Atendimento</b> (coluna Tini (h)): o tempo em que o chamado esteve com a Virtual TI até o primeiro atendimento. O tempo em outro grupo não conta, nem o tempo em Agendado antes do primeiro atendimento (desde 08/12/2026). O agendamento não é considerado início do atendimento.</li>
+<li><b>Tempo de Atendimento</b> (coluna Tsol (h)): o tempo com a Virtual TI até a resolução, só nos status ativos (Em andamento, Aberto aguarda atendimento e Reaberto). Os demais status (Aguarda atendimento, Agendado, solução registrada com evidência de mudança de status...) pausam a contagem e vão para Tempo Parada Contagem NMS (h). Saídas do grupo param o relógio; reentradas o religam.</li>
 <li><b>Tempo Total Virtual TI</b>: todo o tempo com a Virtual TI até a resolução, em qualquer status, somando as passagens pelo grupo. É a soma de Tsol (h) e Tempo Parada Contagem NMS (h). Não conta o tempo em outro grupo nem o tempo depois da resolução. Informativo: não muda FAIA nem FARC.</li>
 </ul>
 <p>Esses três tempos seguem a lógica operacional da Decision adaptada à Virtual TI (não a leitura literal dos marcos T0/T1/T2 do Anexo VII). O Tempo de Atendimento <b>não</b> conta desde a abertura do chamado.</p>

@@ -196,6 +196,12 @@ atendido. Um `Em andamento` só conta se houver uma entrada na Virtual TI antes
 dele e nenhuma saída entre essa entrada e o evento, inclusive no mesmo segundo;
 um `Em andamento` dado pelo COI fora da posse não conta.
 
+**Agendado não conta no primeiro atendimento (2026-12-08).** O tempo em que o
+chamado esteve em `Agendado` (código `AGENDADO`) dentro da posse e antes do
+Início é **descontado** do `Tini`. O agendamento continua não sendo início: o
+Início segue sendo o 1º `Em andamento` (ou os fallbacks abaixo). Detalhes na
+seção 7.1.
+
 Sem `Em andamento` dentro da posse, vale o fallback da Decision:
 
 1. a **primeira atividade** registrada no `act_log` dentro da posse, de
@@ -260,7 +266,7 @@ Exemplo (SDM 1697694):
 
 Os feriados e pontos facultativos vêm do calendário
 [`docs/feriados.txt`](feriados.txt): o calendário do TCU, o mesmo da Decision
-e da A2B. O bloco `[2]` do motor
+e da Protect4. O bloco `[2]` do motor
 recebe a lista no parâmetro `@Feriados`, valida cada data e monta
 `#Virt_Feriado` (datas únicas, `AAAA-MM-DD`) e `#Virt_FeriadoAnual` (fixos,
 `MM-DD`, todo ano). Quem preenche `@Feriados`: `tools/executar_consulta.ps1`
@@ -345,7 +351,8 @@ Exemplos:
   13/09 17:01:41 abertura (COI)
   17/09 09:21:53 entrada -> 13:07:48 saída para o COI    janela 1: 3:45:55
   21/09 10:31:55 reentrada -> 10:34:10 Início            janela 2: 0:02:15
-  Tini 3:48:10, todo no Horário TCU
+  janela 1 inteira em Agendado (09:21:53 -> 13:07:48): descontada
+  Tini 0:02:15 (até 2026-12-07: 3:48:10, com o Agendado)
   de 17/09 13:07:48 a 21/09 10:31:55 o chamado esteve no COI e não conta
 ```
 
@@ -356,6 +363,37 @@ em outro grupo. No 1731379, a contagem contínua de 17/09 09:21:53 a 21/09
 10:34:10 no Horário TCU daria 25:12:17; os 21:24:07 a mais são o Horário TCU em
 que o chamado esteve no COI (17/09 13:07:48–20:00, 18/09 inteiro e 21/09
 08:00–10:31:55).
+
+**Desconto do `Agendado` (decisão de 2026-12-08).** O tempo de resposta não
+conta o período em que o chamado esteve agendado com a Virtual TI antes do
+primeiro atendimento:
+
+- `Tini` = tempo de posse até o Início − tempo em `Agendado` dentro dessa mesma
+  posse e antes do Início. As horas no Horário TCU descontam só a parte do
+  `Agendado` dentro do Horário TCU; o tempo fora da posse ou fora do horário já
+  não contava e não é descontado de novo;
+- cobre o chamado que **chega** agendado (origem do primeiro evento de status
+  `Agendado`), o agendamento feito **depois** da entrada e antes da captura,
+  pelo COI ou pela Virtual TI, **vários** agendamentos (cada trecho é
+  descontado uma vez; os trechos saem da mesma linha de status e não se
+  sobrepõem) e a saída e reentrada (só a parte dentro de cada janela);
+- o agendamento **não** é o início: o Início continua sendo o 1º `Em andamento`
+  na posse, com os mesmos fallbacks;
+- vale nas duas Contagens (24x7 e Horário TCU) e com o calendário de feriados e
+  pontos facultativos.
+
+| SDM | Agendado na posse antes do Início | `Tini` antes | `Tini` agora |
+|---|---|---|---|
+| 1647942 | 07/10/2025 14:03:35 → 12/10/2025 08:24:55 | 115:18:52 | 0:57:32 |
+| 1731379 | 17/09/2026 09:21:53 → 13:07:48 | 3:48:10 | 0:02:15 |
+| 1732031 | 17/09/2026 09:23:22 → 10:52:35 | 1:32:58 | 0:03:45 |
+| 1731978 | 15/09/2026 12:19:47 → 12:41:22 (o Início) | 0:21:35 | 0:00:00 |
+
+No 1647942 o FAIA cai de 15,559667 para 0 (`Não Atende` → `Atende`). O
+relatório do fornecedor traz 1:05:47 para esse chamado: ele conta desde a
+abertura, e esta consulta desde a entrada na Virtual TI; a diferença de
+0:08:15 é de metodologia, não de regra do `Agendado`. Nos demais chamados não há
+`Agendado` antes do Início dentro da posse, e nada muda.
 
 ### 7.2 Tempo de Atendimento (Tsol) e Tempo Parada Contagem NMS
 
@@ -383,9 +421,22 @@ Outros tipos não viram status do chamado. Os eventos seguem a ordem de
 primeiro evento (sem evento, `Aberto, aguarda atendimento`); a partir de cada
 evento vale o destino `Y`, até o evento seguinte.
 
-Um `SOLN` (solução registrada) muda o status sem gravar a transição. Como na
-Decision, ele entra na linha do tempo como passagem para um status não ativo,
-que vale até o evento seguinte.
+Um `SOLN` (solução registrada) pode mudar o status sem gravar a transição.
+Desde 2026-12-08 (regra da Protect4 adaptada), ele só entra na linha do tempo
+como passagem para um status não ativo, que vale até o evento seguinte, quando
+há **evidência** da mudança no **próximo** evento de status (ordem
+`system_time`, `act_log.id`):
+
+| Próximo evento de status | SOLN |
+|---|---|
+| nenhum (o SDM não gravou outra transição até o fim) | pausa |
+| ida para `Reaberto` | pausa (o trecho SOLN → reabertura é período resolvido) |
+| sai de um status não ativo (ex.: `'Agendado' para 'Em andamento'`) | pausa |
+| sai de um status ativo (`Em andamento`, `Aberto, aguarda atendimento`, `Reaberto`) | **não pausa**: o SDM prova que o status não mudou |
+
+Até 2026-12-07 todo `SOLN` pausava. Em todo o histórico da Virtual TI há 10
+`SOLN` (1644896, 1645103, 1646289, 1646977, 1647146, 1647203, 1648168,
+1660920, 1681392, 1749241), todos com evidência: nenhum tempo mudou.
 
 `Tsol` é a interseção, até a Resolução, das janelas de posse com os trechos
 ativos, somada em todas as janelas. `Tempo Parada Contagem NMS` é o restante
@@ -455,7 +506,7 @@ números e nunca são calculados a partir do texto.
 
 | Coluna | Regra |
 |---|---|
-| `Tini (h)` | tempo corrido nas janelas de posse até o Início, em qualquer status (congelado) |
+| `Tini (h)` | tempo corrido nas janelas de posse até o Início, em qualquer status, menos o tempo em `Agendado` nessa posse (7.1) |
 | `Tsol (h)` | tempo corrido nas janelas de posse até a Resolução, só em status ativo (7.2) |
 | `Horas Horário TCU Resposta (h)` | parte do `Tini` dentro do Horário TCU (seção 5), nas duas Contagens |
 | `Horas Fora Horário TCU Resposta (h)` | `Tini` − Horário TCU Resposta |
@@ -501,7 +552,7 @@ Diferenças em relação à Decision:
 | Regra | Decision | Virtual TI | Motivo |
 |---|---|---|---|
 | Captura | 1º `Em andamento` após a entrada, em qualquer grupo | 1º `Em andamento` dentro da posse | o `Em andamento` dado pelo COI depois de o chamado sair da Virtual TI não é atendimento da Virtual TI |
-| Tempo Primeiro Atendimento | intervalo contínuo da entrada à captura | só o tempo de posse até a captura | tempo em outro grupo não é responsabilidade da Virtual TI |
+| Tempo Primeiro Atendimento | intervalo contínuo da entrada à captura, menos `Agendado` | só o tempo de posse até a captura, menos `Agendado` | tempo em outro grupo não é responsabilidade da Virtual TI |
 | Passagens no Tempo de Atendimento | a partir da última entrada | todas as janelas de posse | a Virtual TI atende em mais de uma passagem |
 | Fim do Tempo de Atendimento | 1º `SOLN`, senão `resolve_date` | Resolução (`resolve_date`), com o `SOLN` como pausa | na Virtual TI a entrega é a ida para `Em homologação`; o `SOLN` é raro e pode ser seguido de reabertura |
 | Tempo de parada | posse da abertura ao `close_date`, em status fora dos ativos do `Tempo Total Decision` | posse até a Resolução − `Tsol` | a Virtual TI não tem `Tempo Total Decision`; a parada é o complemento do `Tsol` no mesmo intervalo |
@@ -529,7 +580,7 @@ Os indicadores não mudam tempos, excessos nem índices.
 | 7 | Data/Hora Início Atendimento | `act_log`: 1º `Em andamento` dentro da posse; senão 1ª atividade na posse; senão a entrada | seção 4 (congelado) | — |
 | 8 | Data/Hora Resolução | `resolve_date` / último RE | seção 4; define o período com `RESOLUCAO` | resolução |
 | 9 | Data/Hora Fechamento | `close_date` | seção 4; define o período com `FECHAMENTO` | encerramento (3.7) |
-| 10 | Tini (h) | janelas de posse até 7 | corrido; Tempo Primeiro Atendimento (congelado) | — |
+| 10 | Tini (h) | janelas de posse até 7, menos `Agendado` | corrido; Tempo Primeiro Atendimento | — |
 | 11 | Tsol (h) | janelas de posse até 8, só status ativo | corrido; Tempo de Atendimento | Tsol (Equação 4) |
 | 12 | Horas Horário TCU Resposta (h) | parte de 10 no Horário TCU | 7.5 | Horário TCU (3.1.13) |
 | 13 | Horas Fora Horário TCU Resposta (h) | 10 − 12 | 7.5 | — |
@@ -564,7 +615,7 @@ Os indicadores não mudam tempos, excessos nem índices.
 
 ### 8.1 Nomes revisados em 2026-10-07
 
-Em 2026-10-08 a coluna `Prioridade` passou a trazer o número com o nome (`3` → `3 - Média`), nos mesmos rótulos da `Severidade` da A2B e da Decision. É só apresentação: as metas e os fatores (junção com os parâmetros) e a `Chave` continuam usando o número (`call_req.priority`), e nenhuma outra coluna mudou.
+Em 2026-10-08 a coluna `Prioridade` passou a trazer o número com o nome (`3` → `3 - Média`), nos mesmos rótulos da `Severidade` da Protect4 e da Decision. É só apresentação: as metas e os fatores (junção com os parâmetros) e a `Chave` continuam usando o número (`call_req.priority`), e nenhuma outra coluna mudou.
 
 Ainda em 2026-10-08, `Indicador de Agendamento` passou a se chamar `Houve Agendamento` (mesma posição 39, mesma regra e mesmos valores `Sim`/`Não`).
 
@@ -646,7 +697,7 @@ operacionais do usuário, não pendências:
 
 | Ponto | Texto do Anexo VII | Consulta |
 |---|---|---|
-| Primeiro atendimento (T1) | assinatura do analista no campo "responsável"; resposta inicial = T1 − T0 (3.1.6, 3.1.7) | 1º `Em andamento` na posse; `Tini` = tempo de posse até ele (congelado) |
+| Primeiro atendimento (T1) | assinatura do analista no campo "responsável"; resposta inicial = T1 − T0 (3.1.6, 3.1.7) | 1º `Em andamento` na posse; `Tini` = tempo de posse até ele, sem o `Agendado` |
 | Início da contagem | registro do chamado (T0, 3.1.6) | primeira entrada na Virtual TI; tempo em outro grupo não conta |
 | Tempo de resolução | T0 a T2, sem homologação e suspensão justificada (3.1.8) | posse da Virtual TI em status ativo até a Resolução (7.2) |
 | Reclassificação | 3.2.4, 3.5 | prioridade gravada no chamado (7.4) |

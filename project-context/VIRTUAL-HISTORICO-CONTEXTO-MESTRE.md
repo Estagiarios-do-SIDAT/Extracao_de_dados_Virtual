@@ -1368,3 +1368,85 @@ bloco `MOTOR VIRTUAL_TI` continua o mesmo.
 
 O HTML da Documentação do painel já dizia que o `Tini` exclui o tempo em outros
 grupos e que a `Data Entrada` é a primeira entrada; por isso não mudou.
+
+### 2026-12-08 — Agendado fora do Tini, SOLN com evidência e Protect4
+
+**Decisão vigente (Agendado no primeiro atendimento).** A partir de
+2026-12-08, o tempo em `Agendado` dentro da posse e antes do Início **não
+conta** no `Tini`. Substitui a leitura de 2026-12-07 (1731379, "valor
+correto"): a mecânica de posse continua a mesma, mas o período agendado deixa
+de ser tempo de resposta. O agendamento **não** é início de atendimento: o
+Início continua sendo o 1º `Em andamento` na posse, com os mesmos fallbacks, e
+a soma das janelas de posse não mudou.
+
+Base da decisão (investigação anterior, só leitura):
+
+- nos 535 chamados dos relatórios originais do BO da Decision e da Protect4,
+  nenhum tinha `Agendado` antes do primeiro atendimento: não há caso em que o
+  BO tenha contado o agendamento como espera;
+- no SDM 1647942 o relatório do fornecedor (Virtual TI) não contou o período
+  agendado no Tini: 1:05:47. A consulta agora dá 0:57:32. A diferença de
+  0:08:15 é de metodologia (o relatório conta desde a abertura; a consulta,
+  desde a entrada na Virtual TI) e não da regra do `Agendado`.
+
+Implementação (`queries/consulta_virtual_ti_faia_farc.sql`, blocos [9] e [10]):
+
+- a linha de status (`#Virt_StatusLinha`) ganhou a marca `agendado`: na
+  abertura, origem do primeiro evento `Agendado` (chega agendado); em cada
+  evento, destino `AGENDADO`; no `SOLN` com evidência, origem do evento seguinte;
+- `#Virt_Agendado` (trechos em `Agendado`, disjuntos) e o trecho `A` em
+  `#Virt_Trecho` = janela de posse ∩ `Agendado` ∩ antes do Início. `A` está
+  contido em `R`;
+- `Tini` = R − A; horas no Horário TCU = R − A medidos dia a dia no Horário
+  TCU. Fora da posse ou fora do horário o `Agendado` já não contava e não é
+  descontado de novo. Vale nas duas Contagens, com feriados e pontos
+  facultativos do arquivo de feriados.
+
+**SOLN com evidência (regra f400bdd da Protect4, adaptada).** O `SOLN` só pausa
+o `Tsol` quando o próximo evento de status prova a mudança: nenhum evento
+depois (o SOLN levou à resolução, caso da revisão de 2026-10-05), reabertura
+ou evento que sai de status não ativo. SOLN seguido de evento que sai de
+status ativo não pausa. Ordem: `system_time`, `act_log.id`. Sem exceção por
+chamado. Terminais (Resolução, `Data de Encerramento Virtual TI`) não mudam.
+
+Na primeira versão (sem o caso "nenhum evento depois") 7 chamados de 10/2025
+subiam o `Tsol` (1644896 +2:50, 1645103, 1646289, 1646977, 1647146, 1647203,
+1648168): todos têm `SOLN` seguido só da `resolve_date`. Corrigido antes da
+regressão final. População (histórico completo, modo `FECHAMENTO`): 10 `SOLN`,
+todos com evidência (1644896, 1645103, 1646289, 1646977, 1647146, 1647203,
+1648168, 1660920, 1681392, 1749241). Nenhum tempo mudou pela regra do SOLN.
+
+Regressão no SQL Server (`bdados-14r`/`mdb`, só leitura), antes × depois,
+`FECHAMENTO`, `@DataFim` 2026-12-09:
+
+| Janela | Linhas | SDMs alterados |
+|---|---|---|
+| 12 meses (desde 2025-12-01) | iguais | 3: 1731379, 1731978, 1732031 |
+| 36 meses (desde 2023-12-01) | iguais | 4: os 3 + 1647942 |
+| histórico completo | 343 | 4: os mesmos |
+
+| SDM | Agendado descontado (posse, antes do Início) | `Tini` antes | `Tini` depois | FAIA / Meta |
+|---|---|---|---|---|
+| 1647942 | 07/10/2025 14:03:35 → 12/10/2025 08:24:55 | 115:18:52 | 0:57:32 | Horário TCU Resposta 42:53:57 → 0:57:32; Fora 72:24:55 → 0; Excesso 38:53:57 → 0; `Indice FAIA` 15,559667 → 0; `Não Atende` → `Atende` |
+| 1731379 | 17/09/2026 09:21:53 → 13:07:48 | 3:48:10 | 0:02:15 | já `Atende` |
+| 1732031 | 17/09/2026 09:23:22 → 10:52:35 | 1:32:58 | 0:03:45 | já `Atende` |
+| 1731978 | 15/09/2026 12:19:47 → 12:41:22 | 0:21:35 | 0:00:00 | já `Atende` |
+
+`Tsol`, FARC, parada, `Tempo Total Virtual TI` e as demais colunas: iguais em
+todos os chamados. Impacto FAIA só do `Agendado`; impacto FARC do `SOLN`: zero.
+
+**Protect4.** O fornecedor antes chamado A2B passou a se chamar Protect4 em
+todo texto visível (comentários, documentação, painel). Identificadores
+técnicos e registros históricos não mudaram.
+
+**Painel.** Layout harmonizado com a identidade visual do painel do COI (Figma,
+PNG 4x 5120×2880): `Tela inicial`, `Apuração`, `Documentação`. A Consulta e a
+Documentação embutidas foram trocadas pelo `.m` e pelo HTML novos.
+
+Arquivos: `queries/consulta_virtual_ti_faia_farc.sql`,
+`powerbi/consulta_virtual_ti_power_bi.m` (gerado por
+`tools/gerar_powerbi_m.ps1`), `docs/virtual-calculation.md` (4, 7.1, 7.2, 7.5,
+8, 12), `powerbi/powerbi-query.md`, `powerbi/documentacao-powerbi-virtual.html`,
+`README.md`, `tools/*.ps1` (só o nome Protect4). Novo SHA256 LF do bloco
+`MOTOR VIRTUAL_TI`:
+`4a76791c4d560a5fed254762fd828fe416f1c5768bb960f52c5dd55f81388bd6`.

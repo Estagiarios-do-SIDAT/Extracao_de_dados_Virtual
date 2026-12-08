@@ -99,7 +99,7 @@ todos os chamados resolvidos na janela.
 | 7 | Data/Hora Início Atendimento | Primeiro Atendimento (congelado) |
 | 8 | Data/Hora Resolução | data e hora (Brasil) |
 | 9 | Data/Hora Fechamento | data e hora (Brasil) |
-| 10 | Tini (h) | Tempo Primeiro Atendimento, `[h]:mm:ss` (congelado): soma das janelas de posse até o Início; o tempo em outro grupo não conta |
+| 10 | Tini (h) | Tempo Primeiro Atendimento, `[h]:mm:ss`: soma das janelas de posse até o Início, menos o tempo em `Agendado` nessa posse (desde 2026-12-08); o tempo em outro grupo não conta |
 | 11 | Tsol (h) | Tempo de Atendimento, `[h]:mm:ss` (posse em status ativo) |
 | 12 | Horas Horário TCU Resposta (h) | `[h]:mm:ss` |
 | 13 | Horas Fora Horário TCU Resposta (h) | `[h]:mm:ss` |
@@ -155,7 +155,7 @@ interfere nos cálculos nem na população.
 ## 6. Feriados e SharePoint
 
 O calendário de feriados e pontos facultativos do TCU fica no arquivo
-`feriados.txt`, e não no SQL. É o mesmo para Virtual TI, Decision e A2B. Esta
+`feriados.txt`, e não no SQL. É o mesmo para Virtual TI, Decision e Protect4. Esta
 seção é a referência completa do arquivo e da leitura pelo Power BI; o próprio
 arquivo traz só um resumo de cinco linhas, para que as datas fiquem logo no
 início.
@@ -249,7 +249,7 @@ Ordem segura:
 
 1. Publicar nos repositórios os leitores que aceitam os dois formatos.
 2. A equipe responsável atualiza a consulta de cada painel (Virtual TI,
-   Decision e A2B) com o `.m` novo e confirma uma atualização bem-sucedida.
+   Decision e Protect4) com o `.m` novo e confirma uma atualização bem-sucedida.
 3. Só depois, substituir o `feriados.txt` do SharePoint pelo formato de duas
    seções.
 
@@ -262,7 +262,7 @@ atualização desse painel falharia com "seção desconhecida".
 | Cópia | Quem usa |
 |---|---|
 | SharePoint, site `EstgioSidatTCU`, biblioteca *Documentos Compartilhados*, pasta `Atividades Avulsas/Indicadores e Relatórios de Serviços/Documentos e Relatórios/` | **o Power BI** (os três relatórios) |
-| `docs/feriados.txt` dos repositórios Virtual TI, Decision e A2B | consultas executadas pelo repositório (`tools/executar_consulta.ps1`) e o verificador |
+| `docs/feriados.txt` dos repositórios Virtual TI, Decision e Protect4 | consultas executadas pelo repositório (`tools/executar_consulta.ps1`) e o verificador |
 | `Documentos e Relatórios/feriados.txt` (pasta de trabalho, fora do Git) | referência; conferida pelo verificador |
 
 As cópias do repositório e a de `Documentos e Relatórios` devem ser idênticas;

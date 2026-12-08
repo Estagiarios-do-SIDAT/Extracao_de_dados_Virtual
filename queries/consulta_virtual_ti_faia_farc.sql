@@ -45,13 +45,15 @@ SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;
 --               enquanto o chamado esta no grupo Virtual TI. Sem ela, a primeira
 --               atividade registrada na posse (act_log, exceto
 --               transferencias); sem atividade, a entrada na Virtual TI.
---   Tini        [CONGELADO] Tempo Primeiro Atendimento: tempo de posse ate o
---               Inicio.
+--   Tini        Tempo Primeiro Atendimento: tempo de posse ate o Inicio,
+--               menos o tempo em 'Agendado' nessa posse (2026-12-08). O
+--               agendamento nao e o Inicio.
 --   Tsol        Tempo de Atendimento (motor operacional da Decision adaptado a
 --               posse da Virtual TI): tempo de posse ate a Resolucao em status
 --               ativo ('Em andamento', 'Aberto, aguarda atendimento' ou
 --               'Reaberto'). Os demais status pausam e vao para Tempo Parada
---               Contagem NMS. Tempo fora da Virtual TI nao conta.
+--               Contagem NMS; o SOLN so pausa com evidencia de mudanca de
+--               status (2026-12-08). Tempo fora da Virtual TI nao conta.
 --   Resolucao   call_req.resolve_date; se vazio, o ultimo evento RE
 --               (passagem para 'Em homologacao'), desde que o chamado nao esteja
 --               em status de atendimento aberto.
@@ -167,7 +169,7 @@ VALUES
 --
 -- A lista de feriados NAO fica mais neste arquivo. Ela vem do arquivo de
 -- feriados (docs/feriados.txt; no Power BI, a copia no SharePoint), o mesmo
--- calendario do TCU para Virtual TI, Decision e A2B, pelo parametro @Feriados
+-- calendario do TCU para Virtual TI, Decision e Protect4, pelo parametro @Feriados
 -- (JSON):
 --   [{"data":"12-25","descricao":"Natal"},{"data":"2026-04-03","descricao":"..."}]
 --   MM-DD      = feriado fixo, vale todo ano;
@@ -743,19 +745,66 @@ WHERE DATEDIFF(DAY, '19000101', d.Dia) % 7 < 5
 --     Linha do tempo de status do chamado: na abertura vale a origem do
 --     primeiro evento de status (sem evento, 'Aberto, aguarda atendimento'); cada
 --     evento de status (ST, RE, RO, CL...) passa a valer o status de destino ate
---     o proximo, em ordem de system_time e act_log.id. Um SOLN e uma entrada
---     implicita em status nao ativo, como na Decision. Ativos: 'Em andamento'
+--     o proximo, em ordem de system_time e act_log.id. Ativos: 'Em andamento'
 --     (FIP), 'Aberto, aguarda atendimento' (OP) e 'Reaberto' (REAB; orientacao
 --     do gerente de 2026-10-06: a reabertura corrige um encerramento indevido e
 --     o tempo conta). Os demais (Aguarda atendimento, Agendado, Em
 --     homologacao...) pausam o Tempo de Atendimento.
+--
+--     SOLN com evidencia (2026-12-08, regra da Protect4 adaptada): o SDM pode
+--     mudar o status no SOLN sem gravar a transicao. O SOLN so entra na linha
+--     de status, como passagem para status nao ativo, quando o PROXIMO evento
+--     de status prova a mudanca: a ida para 'Reaberto' (o trecho SOLN ->
+--     reabertura e periodo resolvido) ou um evento que SAI de um status nao
+--     ativo (ex.: "de 'Agendado' para 'Em andamento'"). SOLN sem nenhum evento
+--     de status depois dele tambem pausa: o SDM nao gravou outra transicao ate
+--     o fim, entao foi o proprio SOLN que levou a resolucao (caso dos SOLN
+--     segundos antes da resolve_date, revisao de 2026-10-05). So o SOLN seguido
+--     de evento que sai de status ATIVO (o analista registrou a solucao e
+--     continuou trabalhando; o SDM prova que o status nao mudou) deixa de
+--     pausar. Ate 2026-12-08 todo SOLN pausava, sem exigir evidencia.
+--
+--     A mesma linha marca o 'Agendado' (codigo AGENDADO), usado so para
+--     descontar o Agendado do Tini (bloco [10]): na abertura, quando a origem
+--     do primeiro evento de status e Agendado (chamado que ja chega agendado);
+--     em cada evento com destino Agendado; e no SOLN com evidencia cujo
+--     proximo evento sai de Agendado.
 --------------------------------------------------------------------------------
+IF OBJECT_ID('tempdb..#Virt_SolnPausa') IS NOT NULL DROP TABLE #Virt_SolnPausa;
+SELECT
+    s.id,
+    s.system_time,
+    s.log_id,
+    CASE WHEN pr.code_de = 'AGENDADO' THEN 1 ELSE 0 END AS agendado
+INTO #Virt_SolnPausa
+FROM #Virt_Log AS s
+JOIN #Virt_Chamado AS c
+    ON c.id = s.id
+OUTER APPLY (
+    SELECT TOP (1) 1 AS existe, sdd.code AS code_de, sdp.code AS code_para
+    FROM #Virt_Log AS l
+    LEFT JOIN dbo.cr_stat AS sdd
+        ON sdd.sym = l.status_de COLLATE DATABASE_DEFAULT
+    LEFT JOIN dbo.cr_stat AS sdp
+        ON sdp.sym = l.status_para COLLATE DATABASE_DEFAULT
+    WHERE l.id = s.id
+      AND l.status_para IS NOT NULL
+      AND (l.system_time > s.system_time
+           OR (l.system_time = s.system_time AND l.log_id > s.log_id))
+    ORDER BY l.system_time, l.log_id
+) AS pr
+WHERE s.[type] = 'SOLN'
+  AND (   pr.existe IS NULL                                      -- nenhum evento de status depois
+       OR pr.code_para = 'REAB'                                  -- reabertura
+       OR (pr.code_de IS NOT NULL AND pr.code_de NOT IN ('FIP', 'OP', 'REAB'))); -- sai de status nao ativo
+
 IF OBJECT_ID('tempdb..#Virt_StatusLinha') IS NOT NULL DROP TABLE #Virt_StatusLinha;
 SELECT
     c.id,
     c.abertura_epoch AS momento,
     0 AS ordem,
-    CASE WHEN pe.code_de IS NULL OR pe.code_de IN ('FIP', 'OP', 'REAB') THEN 1 ELSE 0 END AS ativo
+    CASE WHEN pe.code_de IS NULL OR pe.code_de IN ('FIP', 'OP', 'REAB') THEN 1 ELSE 0 END AS ativo,
+    CASE WHEN pe.code_de = 'AGENDADO' THEN 1 ELSE 0 END AS agendado
 INTO #Virt_StatusLinha
 FROM #Virt_Chamado AS c
 OUTER APPLY (
@@ -772,14 +821,23 @@ SELECT
     l.id,
     l.system_time,
     l.log_id,
-    CASE WHEN sd.code IN ('FIP', 'OP', 'REAB') THEN 1 ELSE 0 END
+    CASE WHEN sd.code IN ('FIP', 'OP', 'REAB') THEN 1 ELSE 0 END,
+    CASE WHEN sd.code = 'AGENDADO' THEN 1 ELSE 0 END
 FROM #Virt_Log AS l
 JOIN #Virt_Chamado AS c
     ON c.id = l.id
 LEFT JOIN dbo.cr_stat AS sd
     ON sd.sym = l.status_para COLLATE DATABASE_DEFAULT
 WHERE l.status_para IS NOT NULL
-   OR l.[type] = 'SOLN'; -- SOLN: sem destino gravado, fica nao ativo
+UNION ALL
+-- SOLN com evidencia: sem destino gravado, fica nao ativo ate o proximo evento.
+SELECT
+    sp.id,
+    sp.system_time,
+    sp.log_id,
+    0,
+    sp.agendado
+FROM #Virt_SolnPausa AS sp;
 
 IF OBJECT_ID('tempdb..#Virt_StatusAtivo') IS NOT NULL DROP TABLE #Virt_StatusAtivo;
 SELECT
@@ -797,9 +855,29 @@ WHERE x.ativo = 1
   AND (x.proximo IS NULL OR x.proximo > x.momento);
 CREATE CLUSTERED INDEX IX_Virt_StatusAtivo ON #Virt_StatusAtivo (id, ini);
 
+-- Trechos da linha de status em 'Agendado' (fim NULL = ainda agendado no
+-- ultimo evento lido). Sao disjuntos: saem da mesma linha do tempo.
+IF OBJECT_ID('tempdb..#Virt_Agendado') IS NOT NULL DROP TABLE #Virt_Agendado;
+SELECT
+    x.id,
+    DATEADD(HOUR, -@HorasBrasilParaUTC, DATEADD(SECOND, x.momento, @Epoch)) AS ini,
+    DATEADD(HOUR, -@HorasBrasilParaUTC, DATEADD(SECOND, x.proximo, @Epoch)) AS fim
+INTO #Virt_Agendado
+FROM (
+    SELECT
+        s.id, s.momento, s.ordem, s.agendado,
+        LEAD(s.momento) OVER (PARTITION BY s.id ORDER BY s.momento, s.ordem) AS proximo
+    FROM #Virt_StatusLinha AS s
+) AS x
+WHERE x.agendado = 1
+  AND (x.proximo IS NULL OR x.proximo > x.momento);
+CREATE CLUSTERED INDEX IX_Virt_Agendado ON #Virt_Agendado (id, ini);
+
 -- Trechos de posse ate o marco: R = ate o Inicio (resposta); T = ate a
 -- Resolucao (posse total, base do Tempo suspenso); S = ate a Resolucao e so em
--- status ativo (Tempo de Atendimento).
+-- status ativo (Tempo de Atendimento); A = ate o Inicio e so em 'Agendado'
+-- (desconto do Tini, 2026-12-08). A esta contido em R: mesma janela de posse,
+-- mesmo limite no Inicio, recortado pelos trechos em Agendado.
 IF OBJECT_ID('tempdb..#Virt_Trecho') IS NOT NULL DROP TABLE #Virt_Trecho;
 SELECT
     j.id,
@@ -832,28 +910,54 @@ CROSS APPLY (
 ) AS lim
 WHERE m.resolucao IS NOT NULL
   AND lim.a < lim.b;
+
+INSERT INTO #Virt_Trecho (id, medida, a, b)
+SELECT
+    j.id,
+    'A',
+    lim.a,
+    lim.b
+FROM #Virt_Janela AS j
+JOIN #Virt_Marco AS m
+    ON m.id = j.id
+JOIN #Virt_Agendado AS ag
+    ON ag.id = j.id
+CROSS APPLY (
+    SELECT
+        a = (SELECT MAX(v) FROM (VALUES (j.ini), (ag.ini)) AS x (v)),
+        b = (SELECT MIN(v) FROM (VALUES (j.fim), (ag.fim), (m.inicio)) AS x (v))
+) AS lim
+WHERE m.inicio IS NOT NULL
+  AND lim.a < lim.b;
 CREATE CLUSTERED INDEX IX_Virt_Trecho ON #Virt_Trecho (id, medida);
 
 --------------------------------------------------------------------------------
 -- [10] Tempos em segundos, somados sobre os trechos. Tini = posse ate o
---      Inicio; Tsol = posse em status ativo ate a Resolucao; posse total ate a
---      Resolucao para o Tempo Parada Contagem NMS. As horas no Horario TCU sao
---      calculadas nas duas Contagens (informativas na 24x7, cujo excesso e
---      medido sobre o corrido).
+--      Inicio, menos o tempo em 'Agendado' dentro dessa mesma posse (trechos A,
+--      2026-12-08: o Agendado nao conta no tempo de resposta, em nenhuma das
+--      janelas; o Inicio continua sendo o 1o 'Em andamento', nunca o
+--      agendamento). O desconto e medido com o mesmo calendario de cada
+--      medida: corrido no Tini e so dentro do Horario TCU nas horas do Horario
+--      TCU; fora da posse ou fora do horario o Agendado ja nao contava e nao e
+--      descontado de novo. Tsol = posse em status ativo ate a Resolucao; posse
+--      total ate a Resolucao para o Tempo Parada Contagem NMS. As horas no
+--      Horario TCU sao calculadas nas duas Contagens (informativas na 24x7,
+--      cujo excesso e medido sobre o corrido).
 --------------------------------------------------------------------------------
 IF OBJECT_ID('tempdb..#Virt_Tempo') IS NOT NULL DROP TABLE #Virt_Tempo;
 SELECT
     m.id,
-    CASE WHEN m.inicio IS NULL THEN NULL ELSE ISNULL(cor.resp, 0) END AS tini_s,
+    CASE WHEN m.inicio IS NULL THEN NULL ELSE ISNULL(cor.resp, 0) - ISNULL(cor.agend, 0) END AS tini_s,
     CASE WHEN m.resolucao IS NULL THEN NULL ELSE ISNULL(cor.sol, 0) END AS tsol_s,
     CASE WHEN m.resolucao IS NULL THEN NULL ELSE ISNULL(cor.posse, 0) END AS posse_sol_s,
-    CASE WHEN m.inicio IS NULL THEN NULL ELSE ISNULL(com.resp, 0) END AS com_resp_s,
+    CASE WHEN m.inicio IS NULL THEN NULL ELSE ISNULL(com.resp, 0) - ISNULL(com.agend, 0) END AS com_resp_s,
     CASE WHEN m.resolucao IS NULL THEN NULL ELSE ISNULL(com.sol, 0) END AS com_sol_s
 INTO #Virt_Tempo
 FROM #Virt_Marco AS m
 OUTER APPLY (
     SELECT
         SUM(CASE WHEN t.medida = 'R' THEN DATEDIFF_BIG(SECOND, t.a, t.b) END) AS resp,
+        SUM(CASE WHEN t.medida = 'A' THEN DATEDIFF_BIG(SECOND, t.a, t.b) END) AS agend,
         SUM(CASE WHEN t.medida = 'S' THEN DATEDIFF_BIG(SECOND, t.a, t.b) END) AS sol,
         SUM(CASE WHEN t.medida = 'T' THEN DATEDIFF_BIG(SECOND, t.a, t.b) END) AS posse
     FROM #Virt_Trecho AS t
@@ -862,6 +966,7 @@ OUTER APPLY (
 OUTER APPLY (
     SELECT
         SUM(CASE WHEN d.medida = 'R' THEN d.seg END) AS resp,
+        SUM(CASE WHEN d.medida = 'A' THEN d.seg END) AS agend,
         SUM(CASE WHEN d.medida = 'S' THEN d.seg END) AS sol
     FROM (
         SELECT
