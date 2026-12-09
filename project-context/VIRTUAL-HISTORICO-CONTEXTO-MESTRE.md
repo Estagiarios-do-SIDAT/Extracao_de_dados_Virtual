@@ -1450,3 +1450,72 @@ Arquivos: `queries/consulta_virtual_ti_faia_farc.sql`,
 `README.md`, `tools/*.ps1` (só o nome Protect4). Novo SHA256 LF do bloco
 `MOTOR VIRTUAL_TI`:
 `4a76791c4d560a5fed254762fd828fe416f1c5768bb960f52c5dd55f81388bd6`.
+
+### 2026-12-09 — padrão visual dos painéis (COI + Decision) e atualização do Power BI
+
+Sem mudança de regra: SQL, `.m` e regras de `Tini`, FARC, `Agendado` e `SOLN`
+continuam as de `e7fa496`. Esta etapa só corrigiu o visual e atualizou os
+dados do painel.
+
+**Padrão visual.** O layout de 2026-12-08 ficou parecido demais com o painel
+antigo da A2B (Protect4). Os painéis Virtual TI, Decision, Protect4 e COI
+passaram a ser uma família visual única, sem exigir a mesma estrutura
+funcional:
+
+- página inicial = referência **COI (Início)**: identidade TCU no topo à
+  esquerda, cartão `Última atualização` no topo à direita (200×64, raio 15),
+  título DIN Bold 44 e subtítulo DIN Medium 16 centralizados, cartões de
+  navegação do COI (336×160, espaçamento 15, centrados) — um por página
+  (`Apuração`, `Documentação`) — e rodapé com `Unidade gestora` e
+  `Fonte de dados`;
+- demais páginas = referência **Decision** (anterior a 2026-12-08),
+  aproximada da identidade COI: menu superior em pílulas de altura 32 com
+  larguras numéricas fixas (Início 80, Apuração 92, Documentação 112; ativo e
+  inativo com a mesma largura — o tamanho automático causava 2 px de
+  diferença), título DIN Bold 30, subtítulo DIN Medium 13, cartões
+  `Filtros`, `Visão geral` e tabela com raio 15, borda `#DCDCDC` e margens
+  de 42;
+- filtro de datas igual nos três painéis: caixa azul `Período` (`#E7F1F9`)
+  atrás de `Data inicial` e `Data final`. Campos, período da Virtual TI e
+  interações não mudaram.
+
+**Figma** (`vwvcSDSdcyjKSAKTcREl2w`, página Virtual): quadros `Tela inicial`
+(`2:440`), `Apuração` (`2:385`) e `Documentação` (`2:380`) refeitos com
+instâncias dos componentes do COI e dimensões explícitas; o conteúdo anterior
+foi para o quadro "Legado — layout anterior a 2026-12-09 (não exportar)". A
+página COI do Figma, o Power BI, os PNGs e o repositório do COI não foram
+alterados. PNG 4x (5120×2880), só elementos estáticos, em
+`Painéis\Virtual TI\Assets\Layouts\` (anteriores em
+`paineis-backup-2026-12-09\layouts-antes\`).
+
+**Power BI.** Fundos trocados (Ajuste **Alongar**, Transparência **0%**). Os
+navegadores de página nativos saíram; a navegação passou a ser por botões
+transparentes (`Navegação de página`) sobre os cartões e pílulas do PNG, como
+no COI. Cartão de última atualização e KPIs reposicionados; segmentações,
+tabela e documentação com os mesmos campos e interações. Atualização completa
+via XMLA (500 s), sem erro de carga, relação ou medida; a janela
+`Native Database Query` não apareceu (nada aprovado nem cancelado); leitura dos
+feriados no SharePoint funcionou.
+
+**Validação** (mesmo `SqlTexto` do `.m` no SQL Server, só leitura, 35
+feriados, comparação célula a célula com a `Consulta` exportada por DAX, chave
+`ID Chamado` + `Contagem`):
+
+| Item | Resultado |
+|---|---|
+| Linhas | 304 = 304 |
+| Colunas comparadas | 41 |
+| Diferenças | só 2 células de `Resumo`: "Sidat" × "SIDAT" (o dicionário de texto do Power BI não diferencia maiúsculas; não é diferença de dado) |
+| `Tini` | 1731379 = 0:02:15; 1732031 = 0:03:45; 1731978 = 0:00:00 (regra de `e7fa496`) |
+| `Atualizacao` | 09/12/2026 13:11:31 |
+| `Documentacao` | 1 linha, HTML vigente |
+
+O PBIX reaberto mostrou os mesmos números (304 linhas, mesma última
+atualização, documentação carregada) e as três páginas com o layout novo; os
+6 botões de navegação apontam para páginas existentes.
+
+**Arquivos gerados (não versionados).** PBIX:
+`C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Virtual TI\painel-virtual-atualizado-2026-12-09.pbix`;
+PBIP de trabalho em `pbix-trabalho-2026-12-08\Virtual TI\pbip\`; cópia anterior
+em `paineis-backup-2026-12-09\pbip-antes\`. Nada publicado no Power BI Service
+nem trocado no SharePoint.
