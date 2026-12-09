@@ -52,7 +52,7 @@ item contratual (seção 11).
 
 ## 1. Saída
 
-Uma execução devolve **um resultado**, com 41 colunas: todos os chamados
+Uma execução devolve **um resultado**, com 42 colunas: todos os chamados
 elegíveis, nas duas Contagens. A coluna `Contagem` diz a janela de contagem de
 cada chamado (seção 3). Até 2026-10-06 eram dois resultados, `Chamados_TCU` e
 `Chamados_24x7`, com as mesmas colunas.
@@ -75,7 +75,7 @@ Uma linha por chamado. As colunas vêm em blocos (lista completa na seção 8):
 | A — identificação e datas | 1 a 9: do `ID Chamado` até `Data/Hora Fechamento` |
 | B — apuração | 10 a 24: `Tini (h)` até `Indice FAIA` |
 | C — contexto | 25 a 37: `Status` até `Situação Meta Resolução` |
-| D — grupo, agendamento, encerramento e tempo total | 38: `Grupo`; 39: `Houve Agendamento`; 40: `Data de Encerramento Virtual TI`; 41: `Tempo Total Virtual TI` |
+| D — grupo, agendamento, encerramento e tempo total | 38: `Grupo`; 39: `Agendado pela Virtual TI`; 40: `Agendamento Prévio com Reentrada`; 41: `Data de Encerramento Virtual TI`; 42: `Tempo Total Virtual TI` |
 
 ## 2. Escopo e período
 
@@ -563,9 +563,40 @@ Diferenças em relação à Decision:
 | Coluna | Pergunta | Fonte | Depende da posse? | Valores |
 |---|---|---|---|---|
 | `Indicador Reabertura` | o chamado foi reaberto? | `act_log` com tipo contendo `reab` ou descrição/ação contendo `reabert`, em todo o histórico do chamado | não | `Sim` / `Não` |
-| `Houve Agendamento` | o chamado passou para `Agendado` enquanto estava com a Virtual TI? | registro de status com **destino** `Agendado` (código `AGENDADO`), dentro de uma janela de posse | sim | `Sim` / `Não` |
+| `Agendado pela Virtual TI` | a própria Virtual TI pôs o chamado em `Agendado`? | registro de status com **destino** `Agendado` (código `AGENDADO`) gravado com o chamado sob responsabilidade da Virtual TI (mesmo critério de posse do Início) | sim | `Sim` / `Não` |
+| `Agendamento Prévio com Reentrada` | o chamado chegou já agendado por outro grupo, saiu da Virtual TI antes do Início e voltou para ser atendido? | linha de grupo e linha de status do motor (abaixo) | sim | `Sim` / `Não` |
 
-Os indicadores não mudam tempos, excessos nem índices.
+Os indicadores não mudam tempos, excessos nem índices. As duas colunas de
+agendamento são independentes: um chamado pode ter `Sim` em uma, nas duas ou em
+nenhuma.
+
+**`Agendado pela Virtual TI`** (até 2026-12-09 `Houve Agendamento`; mudou só o
+nome). Conta a **transição** para `Agendado`, não o status: um chamado que já
+chega agendado e não é reagendado na posse fica `Não`. O grupo considerado é o
+responsável no instante do evento, pela linha do tempo de transferências; não
+se usa o grupo atual nem o cadastro do analista. Evento gravado no mesmo
+segundo de uma saída da Virtual TI não conta como posse (critério de posse do
+Início, por segundo).
+
+**`Agendamento Prévio com Reentrada`** (desde 2026-12-09). Marca o fluxo em que o
+tempo agendado fica fora do `Tini` porque o chamado ainda não tinha sido
+atendido (7.1, 1731379). `Sim` quando existe uma entrada E na Virtual TI em que,
+ao mesmo tempo:
+
+1. E é uma transferência de outro grupo para a Virtual TI;
+2. no instante de E o chamado estava em `Agendado`;
+3. esse `Agendado` foi posto com o chamado fora da Virtual TI (grupo
+   responsável no evento do agendamento);
+4. E e a primeira saída da Virtual TI depois de E aconteceram antes do Início
+   (seção 4, com os fallbacks): o atendimento não começou nessa passagem;
+5. o chamado voltou à Virtual TI depois dessa saída, até o Início.
+
+Ordem dos eventos: `system_time` e `act_log.id` (empates no mesmo segundo pelo
+id). Usa as mesmas linhas de grupo e de status do motor, sem nova leitura do
+`act_log`, e não depende de datas, do valor do `Tini` nem de número, categoria
+ou resumo do chamado. Exemplos (12 meses até 09/12/2026): 1731379 e 1732031
+são `Sim`; 1731978 é `Não` (chegou agendado pelo COI, mas a Virtual TI iniciou o
+atendimento na primeira passagem, antes de devolvê-lo ao COI).
 
 ## 8. Mapa das colunas
 
@@ -609,15 +640,16 @@ Os indicadores não mudam tempos, excessos nem índices.
 | 36 | Justificativa | — | `-` | — |
 | 37 | Situação Meta Resolução | 19 | `Atende` / `Não Atende` / `N/A` | — |
 | 38 | Grupo | `act_log` (transferências) | grupo no fechamento ou na resolução | — |
-| 39 | Houve Agendamento | `act_log` | `Sim` / `Não` (7.6) | — |
-| 40 | Data de Encerramento Virtual TI | `act_log` | informativa (seção 4) | — |
-| 41 | Tempo Total Virtual TI | janelas de posse até 8, qualquer status | corrido; = 11 + 31; informativo (7.2) | — |
+| 39 | Agendado pela Virtual TI | `act_log` | `Sim` / `Não` (7.6) | — |
+| 40 | Agendamento Prévio com Reentrada | linha de grupo e de status | `Sim` / `Não` (7.6) | — |
+| 41 | Data de Encerramento Virtual TI | `act_log` | informativa (seção 4) | — |
+| 42 | Tempo Total Virtual TI | janelas de posse até 8, qualquer status | corrido; = 11 + 31; informativo (7.2) | — |
 
 ### 8.1 Nomes revisados em 2026-10-07
 
 Em 2026-10-08 a coluna `Prioridade` passou a trazer o número com o nome (`3` → `3 - Média`), nos mesmos rótulos da `Severidade` da Protect4 e da Decision. É só apresentação: as metas e os fatores (junção com os parâmetros) e a `Chave` continuam usando o número (`call_req.priority`), e nenhuma outra coluna mudou.
 
-Ainda em 2026-10-08, `Indicador de Agendamento` passou a se chamar `Houve Agendamento` (mesma posição 39, mesma regra e mesmos valores `Sim`/`Não`).
+Ainda em 2026-10-08, `Indicador de Agendamento` passou a se chamar `Houve Agendamento` (mesma posição 39, mesma regra e mesmos valores `Sim`/`Não`). Em 2026-12-09 passou a `Agendado pela Virtual TI` (mesma posição, regra e valores) e entrou a coluna 40, `Agendamento Prévio com Reentrada` (7.6); `Data de Encerramento Virtual TI` e `Tempo Total Virtual TI` passaram a 41 e 42.
 
 Também em 2026-10-08: `chave` passou a se chamar `Chave` (mesma posição, mesma composição `Tipo|Prioridade|Contagem` e mesmos valores, com a prioridade em número), e entrou a coluna 41, `Tempo Total Virtual TI` (7.2). Nenhuma outra coluna mudou.
 

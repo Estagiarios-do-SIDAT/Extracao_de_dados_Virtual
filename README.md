@@ -56,7 +56,7 @@ próprios.
 ## Consulta de referência
 
 [`queries/consulta_virtual_ti_faia_farc.sql`](queries/consulta_virtual_ti_faia_farc.sql)
-devolve **um resultado**, com 41 colunas e uma linha por chamado. A coluna
+devolve **um resultado**, com 42 colunas e uma linha por chamado. A coluna
 `Contagem` diz a janela de contagem (no Anexo VII, a "Cobertura" da Tabela 1):
 
 | Contagem | Prioridades | Janela (resposta inicial e resolução) | Anexo VII |
@@ -126,9 +126,12 @@ Em resumo:
   `docs/virtual-calculation.md`, seção 8.1). As durações saem como
   `[h]:mm:ss`; fatores e índices são numéricos e calculados em segundos.
 - **Indicadores (`Sim`/`Não`):** `Indicador Reabertura` diz se o chamado foi
-  reaberto. `Houve Agendamento` diz se o chamado passou para `Agendado`
-  durante a posse da Virtual TI. Os dois são informativos: não mudam tempos,
-  excessos nem índices.
+  reaberto. `Agendado pela Virtual TI` diz se a própria Virtual TI pôs o
+  chamado em `Agendado` (transição gravada durante a posse).
+  `Agendamento Prévio com Reentrada` diz se o chamado chegou já agendado por
+  outro grupo, saiu da Virtual TI antes do Início e voltou para ser atendido.
+  Os três são informativos e independentes: não mudam tempos, excessos nem
+  índices (`docs/virtual-calculation.md`, 7.6).
 - **Data de Encerramento Virtual TI:** o último encerramento da atuação da
   Virtual TI durante a posse, por entrada em `Em homologação` ou por `SOLN`
   (solução registrada). Coluna informativa, sem equivalente no contrato. Não é

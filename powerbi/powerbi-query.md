@@ -86,7 +86,7 @@ todos os chamados resolvidos na janela.
 
 ## 4. Saída
 
-41 colunas, uma linha por chamado:
+42 colunas, uma linha por chamado:
 
 | # | Coluna | Conteúdo |
 |---|---|---|
@@ -128,9 +128,10 @@ todos os chamados resolvidos na janela.
 | 36 | Justificativa | `-` |
 | 37 | Situação Meta Resolução | `Atende` / `Não Atende` / `N/A` |
 | 38 | Grupo | grupo no instante de referência (valor do SDM, ex.: `Fornecedores - Virtual`) |
-| 39 | Houve Agendamento | `Sim` / `Não`: passou para `Agendado` durante a posse da Virtual TI |
-| 40 | Data de Encerramento Virtual TI | último encerramento da Virtual TI na posse (entrada em `Em homologação` ou `SOLN`); vazia se não houver |
-| 41 | Tempo Total Virtual TI | `[h]:mm:ss`: posse até a resolução, em qualquer status, somando todas as janelas = `Tsol (h)` + `Tempo Parada Contagem NMS (h)`; informativo |
+| 39 | Agendado pela Virtual TI | `Sim` / `Não`: a própria Virtual TI pôs o chamado em `Agendado` (transição gravada durante a posse); quem já chega agendado e não é reagendado fica `Não` |
+| 40 | Agendamento Prévio com Reentrada | `Sim` / `Não`: chegou já agendado por outro grupo, saiu da Virtual TI antes do Início e voltou para ser atendido (`docs/virtual-calculation.md`, 7.6). Independente da coluna 39 |
+| 41 | Data de Encerramento Virtual TI | último encerramento da Virtual TI na posse (entrada em `Em homologação` ou `SOLN`); vazia se não houver |
+| 42 | Tempo Total Virtual TI | `[h]:mm:ss`: posse até a resolução, em qualquer status, somando todas as janelas = `Tsol (h)` + `Tempo Parada Contagem NMS (h)`; informativo |
 
 Origem de cada coluna:
 [`docs/virtual-calculation.md`, seção 8](../docs/virtual-calculation.md#8-mapa-das-colunas).
@@ -455,6 +456,8 @@ A Contagem de cada chamado (24x7 ou Horário TCU) vem do Anexo VII, por Tipo e P
 | 2026-10-08 | `chave` | `Chave` (mesma posição e mesmos valores) |
 | 2026-10-08 | — | nova coluna 41: `Tempo Total Virtual TI` |
 | 2026-10-08 | `Indicador de Agendamento` | `Houve Agendamento` (mesma posição e mesmos valores) |
+| 2026-12-09 | `Houve Agendamento` | `Agendado pela Virtual TI` (mesma posição e mesmos valores) |
+| 2026-12-09 | — | nova coluna 40: `Agendamento Prévio com Reentrada`; `Data de Encerramento Virtual TI` e `Tempo Total Virtual TI` passam a 41 e 42 |
 | 2026-10-07 | `Tipo SLA` (`Corrida` / `Comercial`) | `Contagem` (`24x7` / `Horário TCU`) |
 | 2026-10-07 | `Horas Comerciais ...` / `Horas Não Comerciais ...` | `Horas Horário TCU ...` / `Horas Fora Horário TCU ...` |
 | 2026-10-07 | `Tempo suspenso` | `Tempo Parada Contagem NMS (h)` |

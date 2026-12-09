@@ -1519,3 +1519,132 @@ atualização, documentação carregada) e as três páginas com o layout novo; 
 PBIP de trabalho em `pbix-trabalho-2026-12-08\Virtual TI\pbip\`; cópia anterior
 em `paineis-backup-2026-12-09\pbip-antes\`. Nada publicado no Power BI Service
 nem trocado no SharePoint.
+
+### 2026-12-09 (2ª) — `Agendado pela Virtual TI`, `Agendamento Prévio com Reentrada`, menu e Limpar filtros do COI
+
+Duas mudanças: a coluna 39 mudou só de nome e entrou uma coluna informativa
+nova (40). `Tini`, `Tsol`, FAIA, FARC, `Agendado` (fora do Tini), `SOLN` e as
+outras 40 colunas continuam as de `e7fa496`, sem diferença de valor.
+
+**1. `Houve Agendamento` → `Agendado pela Virtual TI` (só o nome).** Antes de
+renomear, a regra vigente foi conferida no SQL e no SDM. Ela dá `Sim` quando há
+ao menos uma linha de status com destino `Agendado` dentro de uma janela de
+posse da Virtual TI: entrada no grupo **antes** do evento e nenhuma saída entre
+a entrada e o evento (comparação por segundo, inclusiva). Reconstrução
+independente em Python a partir do `act_log`: 343 de 343 chamados iguais ao SQL
+(histórico inteiro). Todos os 19 `Sim` do histórico têm o evento `Agendado`
+registrado com o chamado no grupo Virtual TI (18 por RODRIGO DOS SANTOS
+OLIVEIRA). O nome novo descreve o que a regra mede; a regra não mudou. Dois
+casos de fronteira, informados e mantidos:
+
+- **1719182**: o `Agendado` de 27/07 16:48:06 foi registrado por VINICIUS DE
+  MORAIS CARDOSO (que também transfere chamados do lado do COI) e desfeito 16 s
+  depois, com o chamado no grupo Virtual TI. Pela regra (grupo responsável no
+  momento, não a lotação do analista) conta `Sim`.
+- **1731978**: no mesmo segundo (15/09 12:42:45) um analista do COI pôs o
+  chamado em `Agendado` (log `26072688`) e o devolveu ao COI (log `26072690`).
+  Pela ordem de `id` o grupo ainda era a Virtual TI; pela regra por segundo a
+  saída coincide com o evento e o resultado é `Não`, coerente com quem agendou.
+
+**2. Nova coluna 40 `Agendamento Prévio com Reentrada` (`Sim`/`Não`).** Marca o
+fluxo visto em 1731379 e 1732031: o chamado (a) chega à Virtual TI já em
+`Agendado`; (b) esse agendamento foi feito fora da Virtual TI (o grupo
+responsável na linha que abriu o agendamento vigente não é a Virtual TI);
+(c) sai da Virtual TI antes do Início do atendimento; (d) volta à Virtual TI
+até o Início; (e) o Início é o dos critérios vigentes (`inicio_epoch` =
+captura, atividade ou entrada). Bloco [9.1] do SQL, tabela `#Virt_AgPrevio`,
+montada só com `#Virt_LinhaGrupo`, `#Virt_StatusLinha` e `#Virt_Chamado` (sem
+nova leitura do `act_log`), ordem determinística por (`system_time`,
+`act_log.id`), sem exceção por número, categoria ou resumo e sem decidir por
+diferença de datas ou pelo `Tini`. As duas colunas são independentes entre si e
+não entram em nenhum cálculo.
+
+Nomes escolhidos (pedido de nomes curtos): `Agendado pela Virtual TI` mantém
+"Virtual TI" como as demais colunas (`Tempo Total Virtual TI`, `Data Entrada
+Grupo Virtual TI`); `Agendamento Prévio com Reentrada` diz o fluxo em três
+palavras. A explicação completa está em `docs/virtual-calculation.md` (7.6) e
+na página Documentação.
+
+**Validação** (SQL só leitura; janela do Power BI, 01/12/2025 a 10/12/2026, 304
+chamados; histórico desde 2000, 343):
+
+| Item | 12 meses | Histórico |
+|---|---|---|
+| `Agendado pela Virtual TI` = Sim | 12 | 19 |
+| `Agendamento Prévio com Reentrada` = Sim | 2 (1731379, 1732031) | 2 |
+| Ambas Sim | 0 | 0 |
+| Sim × Não | 12 | 19 |
+| Não × Sim | 2 | 2 |
+| Não × Não | 290 | 322 |
+| Python independente = SQL (coluna nova) | sim | sim |
+| Colunas antigas (com o nome novo mapeado) | 12.464 células, 0 diferenças | 14.063 células, 0 diferenças |
+
+`Sim` de `Agendado pela Virtual TI` nos 12 meses: 1650826, 1667813, 1673663,
+1681392, 1683682, 1683684, 1683691, 1683696, 1683711, 1707394, 1719182,
+1752470 (no histórico, mais 1645571, 1647183, 1647699, 1647705, 1647942,
+1650824, 1651064).
+
+Os 8 chamados com saída e reentrada antes do Início: 1731379 e 1732031 →
+`Sim`; 1675872, 1701511, 1702424, 1712105, 1719182 e 1745283 → `Não` (nenhum
+chegou à Virtual TI já agendado). **1731978 → `Não`**: chegou agendado pelo
+COI, mas a Virtual TI iniciou o atendimento (15/09 12:41:22) antes de devolvê-lo
+ao COI (12:42:45), então não há saída antes do Início. `Tini` preservado:
+1731379 = 0:02:15, 1732031 = 0:03:45, 1731978 = 0:00:00.
+
+Categorias de teste (histórico): agendado pela Virtual TI 19; chegou agendado
+pelo COI sem sair antes do Início 1 (1731978); saída e reentrada sem
+agendamento prévio 22; várias transferências 4 (1709362, 1719182, 1735203,
+1735208); vários agendamentos 19; agendamento só depois do Início 29; chegou
+agendado sem agendamento da Virtual TI 3 (1731379, 1731978, 1732031). O caso
+"as duas colunas `Sim`" não existe nos dados e foi coberto por um teste
+sintético de 12 cenários (fluxo completo, as duas colunas, mesmo segundo nas
+duas ordens, Início pela entrada, várias transferências, formato do 1731978),
+todos com o resultado esperado; o teste extrai o bloco [9.1] e a expressão da
+coluna 39 do próprio arquivo SQL.
+
+Tempos da consulta (SQL Server, mesma máquina): 12 meses 29,3 s e 23,1 s antes,
+18,1 s e 28,9 s depois; histórico 190,8 s antes, 156,5 s depois. Sem custo
+perceptível.
+
+**Power BI.** Partição `Consulta` trocada pelo `.m` regenerado (ferramenta
+oficial), coluna 39 renomeada (mesmo `lineageTag`), coluna 40 nova, as duas
+lado a lado na tabela da Apuração, logo após `Indicador Reabertura`, com
+largura automática (cabeçalhos inteiros na tela). Sem cartões ou filtros novos.
+`Documentacao` com o HTML do repositório. Atualização completa via XMLA: como o
+texto SQL mudou, o Power BI pediu de novo a aprovação da consulta nativa; o SQL
+exibido no diálogo foi lido e comparado com o da consulta validada (idêntico,
+63.172 caracteres, fonte bdados-14r;mdb) antes de aprovar. Resultado comparado
+com o PBIX anterior (`painel-virtual-atualizado-2026-12-09.pbix`) por SDM e
+coluna: 304 = 304 linhas, mesmas chaves, **0 diferenças** nas 41 colunas
+antigas (nenhum movimento natural de dados entre as duas atualizações). Contra
+o SQL direto da mesma janela: só as 2 células de `Resumo` "Sidat" × "SIDAT" já
+conhecidas. Fotografia do modelo: 73 de 78 itens iguais; diferentes só
+`Consulta` (partição e tabela), `Documentacao` (partição e tabela) e
+`Atualizacao` (09/12/2026 15:05:55). Medidas iguais (`Qtd SDM` 304, `Qtd Tempo
+Atendimento Excedido` 19). O PBIX reaberto deu 78 de 78 itens iguais.
+
+**Visual.** Menu superior e Limpar filtros no modelo do COI: menu com
+instâncias de `COI/Navegação/Botão` (Início 79 em x 987, Apuração 82 em x 1072,
+Documentação 110 em x 1160; altura 32, `y` 20, espaço 6, largura = rótulo +
+ícone + 30, fim em x 1270) e pílula `COI/Botão Limpar filtro` (cópia fiel do
+botão original do COI, texto *Limpar filtros*, 119 × 31) no canto superior
+direito do cabeçalho (x 1149, y 83), no lugar do link do cartão Filtros. A ação
+continua a da Virtual TI (o mesmo indicador); filtros sem mudança. Figma:
+quadros `Apuração` (`2:385`) e `Documentação` (`2:380`); PNG 4x nos fundos e em
+`Painéis\Virtual TI\Assets\Layouts\`.
+
+Limitação: os botões não foram clicados. No Power BI Desktop a ação pede
+Ctrl+clique, e o acionamento por UI Automation (sem mouse e teclado) só
+seleciona o botão. Ação e destino foram conferidos na configuração.
+
+Arquivos: `queries/consulta_virtual_ti_faia_farc.sql` ([9.1] e [12]),
+`powerbi/consulta_virtual_ti_power_bi.m` (gerado por
+`tools/gerar_powerbi_m.ps1`), `docs/virtual-calculation.md` (1, 7.6, 8),
+`powerbi/powerbi-query.md`, `powerbi/documentacao-powerbi-virtual.html`,
+`README.md`. Novo SHA256 LF do bloco `MOTOR VIRTUAL_TI`:
+`99226b9412a00fff00344ec9c3c7bdfebfb56624dda16f2efade5d9330b9e2b9`. PBIX novo
+(não versionado):
+`C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Virtual TI\painel-virtual-atualizado-2026-12-09-v2.pbix`;
+PBIP de trabalho em `pbix-trabalho-2026-12-08\Virtual TI\pbip\`; cópias antes
+desta etapa em `paineis-backup-2026-12-09c\`. Nada publicado no Power BI
+Service nem trocado no SharePoint.
