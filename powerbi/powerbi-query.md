@@ -128,8 +128,8 @@ todos os chamados resolvidos na janela.
 | 36 | Justificativa | `-` |
 | 37 | Situação Meta Resolução | `Atende` / `Não Atende` / `N/A` |
 | 38 | Grupo | grupo no instante de referência (valor do SDM, ex.: `Fornecedores - Virtual`) |
-| 39 | Agendado na Virtual TI | `Sim` / `Não`: o chamado foi posto em `Agendado` enquanto estava com a Virtual TI (transição gravada durante a posse); quem já chega agendado e não é reagendado fica `Não` |
-| 40 | Retorno após agendamento de outro grupo | `Sim` / `Não`: chegou à Virtual TI já agendado por outro grupo (qualquer um, não só o COI), saiu antes do Início e voltou para ser atendido (`docs/virtual-calculation.md`, 7.6). Independente da coluna 39 |
+| 39 | Agendamento durante a posse da Virtual TI | `Sim` / `Não`: o chamado foi posto em `Agendado` enquanto estava com a Virtual TI (transição gravada durante a posse); quem já chega agendado e não é reagendado fica `Não` |
+| 40 | Houve transferência para a Virtual TI com status Agendado | `Sim` / `Não`: chegou à Virtual TI já agendado por outro grupo (qualquer um, não só o COI), saiu antes do Início e voltou para ser atendido (`docs/virtual-calculation.md`, 7.6). A transferência em `Agendado`, sozinha, não basta (ex.: 1731978 fica `Não`). Independente da coluna 39 |
 | 41 | Data de Encerramento Virtual TI | último encerramento da Virtual TI na posse (entrada em `Em homologação` ou `SOLN`); vazia se não houver |
 | 42 | Tempo Total Virtual TI | `[h]:mm:ss`: posse até a resolução, em qualquer status, somando todas as janelas = `Tsol (h)` + `Tempo Parada Contagem NMS (h)`; informativo |
 
@@ -460,6 +460,8 @@ A Contagem de cada chamado (24x7 ou Horário TCU) vem do Anexo VII, por Tipo e P
 | 2026-12-09 | — | nova coluna 40: `Agendamento Prévio com Reentrada`; `Data de Encerramento Virtual TI` e `Tempo Total Virtual TI` passam a 41 e 42 |
 | 2026-12-09 (3ª) | `Agendado pela Virtual TI` | `Agendado na Virtual TI` (mesma posição e mesmos valores) |
 | 2026-12-09 (3ª) | `Agendamento Prévio com Reentrada` | `Retorno após agendamento de outro grupo` (mesma posição e mesmos valores) |
+| 2026-12-09 (4ª) | `Agendado na Virtual TI` | `Agendamento durante a posse da Virtual TI` (mesma posição e mesmos valores) |
+| 2026-12-09 (4ª) | `Retorno após agendamento de outro grupo` | `Houve transferência para a Virtual TI com status Agendado` (mesma posição e mesmos valores) |
 | 2026-10-07 | `Tipo SLA` (`Corrida` / `Comercial`) | `Contagem` (`24x7` / `Horário TCU`) |
 | 2026-10-07 | `Horas Comerciais ...` / `Horas Não Comerciais ...` | `Horas Horário TCU ...` / `Horas Fora Horário TCU ...` |
 | 2026-10-07 | `Tempo suspenso` | `Tempo Parada Contagem NMS (h)` |

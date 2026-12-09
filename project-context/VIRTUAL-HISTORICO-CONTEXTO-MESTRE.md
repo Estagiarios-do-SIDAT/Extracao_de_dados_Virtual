@@ -1745,3 +1745,73 @@ versionados):
 
 Cópias antes desta etapa em `paineis-backup-2026-12-09d\`. Nada publicado no
 Power BI Service nem trocado no SharePoint.
+
+### 2026-12-09 (4ª) — colunas 39 e 40 renomeadas de novo, a pedido (só nomenclatura)
+
+**Pedido.** Trocar os cabeçalhos das duas colunas de agendamento pelos nomes
+informados, sem mudar cálculo, colunas nem layout.
+
+| Coluna | Antes | Agora |
+|---|---|---|
+| 39 | `Agendado na Virtual TI` | `Agendamento durante a posse da Virtual TI` |
+| 40 | `Retorno após agendamento de outro grupo` | `Houve transferência para a Virtual TI com status Agendado` |
+
+**Aderência dos nomes à regra.**
+
+- Coluna 39: o nome corresponde à regra (transição para `Agendado` gravada
+  enquanto o chamado estava sob responsabilidade da Virtual TI, pelo critério
+  de posse do Início).
+- Coluna 40: **o nome cobre só parte da regra.** Ele descreve as condições 1 e
+  2 do [9.1] (entrada vinda de outro grupo com o chamado em `Agendado`), mas o
+  `Sim` exige também as condições 3 a 5: o `Agendado` foi posto fora da
+  Virtual TI, o chamado saiu da Virtual TI antes do Início e voltou depois,
+  até o Início. Nos 12 meses até 09/12/2026, três chamados chegaram por
+  transferência em `Agendado` (todos agendados fora, pelo COI): 1731379 e
+  1732031 são `Sim`; **1731978 é `Não`**, porque a Virtual TI iniciou o
+  atendimento na primeira passagem. Conferido no SQL Server com uma consulta
+  de diagnóstico (cópia temporária da consulta, só leitura, que lista as
+  entradas que atendem às condições 1 e 2). O cálculo não foi alterado; a
+  ressalva ficou registrada em `docs/virtual-calculation.md` (7.6), no
+  `powerbi/powerbi-query.md`, no README, no HTML e no comentário do [9.1].
+
+**Lógica intocada.** Só os aliases do SELECT final e comentários ([9.1],
+[12]). Validação no SQL Server, consulta de antes (versão publicada) e de
+depois, célula a célula, com só os dois nomes mapeados:
+
+| Janela | Linhas | Células | Diferenças | Tempo antes | Tempo depois |
+|---|---|---|---|---|---|
+| 12 meses | 304 = 304 | 12.768 | 0 | 28,7 s | 14,4 s |
+| Histórico | 343 = 343 | 14.406 | 0 | 161,2 s | 136,7 s |
+
+Mesmas 42 colunas, mesma ordem (39 e 40 nas mesmas posições). Novo SHA256 LF
+do bloco `MOTOR VIRTUAL_TI`:
+`6039a74de8d0e3cf9784029270dc02be84e962fc0830df4914aa225c35101ff2`.
+
+**Power BI.** Base: o PBIP de trabalho, idêntico ao
+`painel-virtual-atualizado-2026-12-09-v3.pbix` (78 de 78 itens). Colunas
+renomeadas no modelo (mesmos `lineageTag`), partição `Consulta` com o `.m`
+regenerado por `tools/gerar_powerbi_m.ps1` (`verificar_feriados.ps1`: tudo
+certo), `Documentacao` com o HTML novo, tabela da Apuração com os novos nomes
+nas mesmas posições (a ordenação continua pela coluna 40, decrescente).
+Larguras: a tabela usa largura automática; os dois cabeçalhos aparecem
+inteiros, numa linha, sem ajuste manual. Atualização completa via XMLA; o
+diálogo de consulta nativa mostrou um SQL idêntico ao validado (63.731
+caracteres, fonte `bdados-14r;mdb`) e só então foi aprovado. Comparação com o
+v3 por SDM e coluna: 304 linhas, mesmas chaves, 13.072 células, **0
+diferenças**; `Agendamento durante a posse da Virtual TI` = Sim em 12;
+`Houve transferência para a Virtual TI com status Agendado` = Sim em 1731379 e
+1732031; Tini 1731379 = 0:02:15, 1732031 = 0:03:45, 1731978 = 0:00:00.
+Fotografia: 73 de 78 itens iguais (diferentes só `Consulta`, `Documentacao` e
+`Atualizacao`). PBIX salvo, reaberto: 78 de 78 itens iguais ao modelo salvo,
+abre na Apuração, mesmos filtros e números (93 analisados, 0 FAIA, 6 FARC no
+período da tela), cabeçalhos novos conferidos na tela.
+
+Arquivos: `queries/consulta_virtual_ti_faia_farc.sql`,
+`powerbi/consulta_virtual_ti_power_bi.m`, `docs/virtual-calculation.md` (1,
+7.6, 8, 8.1), `powerbi/powerbi-query.md`,
+`powerbi/documentacao-powerbi-virtual.html`, `README.md`. PBIX novo (não
+versionado):
+`C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Virtual TI\painel-virtual-atualizado-2026-12-09-v4.pbix`.
+Versões anteriores intactas; PBIP de antes desta etapa em
+`paineis-backup-2026-12-09e\`. Decision, Protect4, COI e Figma não foram
+tocados. Nada publicado no Power BI Service nem trocado no SharePoint.

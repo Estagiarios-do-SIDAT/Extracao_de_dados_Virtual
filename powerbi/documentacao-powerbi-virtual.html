@@ -159,8 +159,8 @@ powerbi/consulta_virtual_ti_power_bi.m     (Power BI: últimos 12 meses + feriad
 <tr><td>Grupo</td><td>Grupo no instante de referência, com o nome do SDM</td></tr>
 <tr><td>Status, Responsável Abertura, Responsável Atendimento, Item de Configuração</td><td>Dados de contexto do chamado</td></tr>
 <tr><td>Indicador Reabertura</td><td>Sim ou Não; informativo</td></tr>
-<tr><td>Agendado na Virtual TI</td><td>Sim quando o chamado foi posto em Agendado enquanto estava com a Virtual TI (vale o grupo responsável no momento, não quem registrou). Chamado que já chegou agendado e não foi reagendado fica Não. Informativo</td></tr>
-<tr><td>Retorno após agendamento de outro grupo</td><td>Sim quando o chamado chegou à Virtual TI já agendado por outro grupo (qualquer grupo; na prática, o COI), saiu da Virtual TI antes de o atendimento começar e depois retornou à Virtual TI para ser atendido. É o caso em que o tempo agendado não entra no Tini. Informativo e independente da coluna anterior: um chamado pode ter Sim em uma, nas duas ou em nenhuma</td></tr>
+<tr><td>Agendamento durante a posse da Virtual TI</td><td>Sim quando o chamado foi posto em Agendado enquanto estava com a Virtual TI (vale o grupo responsável no momento, não quem registrou). Chamado que já chegou agendado e não foi reagendado fica Não. Informativo</td></tr>
+<tr><td>Houve transferência para a Virtual TI com status Agendado</td><td>Sim quando o chamado chegou à Virtual TI já agendado por outro grupo (qualquer grupo; na prática, o COI), saiu da Virtual TI antes de o atendimento começar e depois retornou à Virtual TI para ser atendido. Só chegar transferido em Agendado não basta: se a Virtual TI começou o atendimento na primeira passagem, fica Não. É o caso em que o tempo agendado não entra no Tini. Informativo e independente da coluna anterior: um chamado pode ter Sim em uma, nas duas ou em nenhuma</td></tr>
 <tr><td>Data de Encerramento Virtual TI</td><td>Último encerramento da atuação da Virtual TI; informativa</td></tr>
 <tr><td>Tempo Total Virtual TI</td><td>Tempo com a Virtual TI até a resolução, em qualquer status (Tsol + parada); informativo</td></tr>
 </table>

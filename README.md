@@ -126,11 +126,13 @@ Em resumo:
   `docs/virtual-calculation.md`, seção 8.1). As durações saem como
   `[h]:mm:ss`; fatores e índices são numéricos e calculados em segundos.
 - **Indicadores (`Sim`/`Não`):** `Indicador Reabertura` diz se o chamado foi
-  reaberto. `Agendado na Virtual TI` diz se o chamado foi posto em
-  `Agendado` enquanto estava com a Virtual TI (transição gravada durante a
-  posse). `Retorno após agendamento de outro grupo` diz se o chamado chegou à
-  Virtual TI já agendado por outro grupo (não só o COI), saiu antes do Início e
-  voltou para ser atendido.
+  reaberto. `Agendamento durante a posse da Virtual TI` diz se o chamado foi
+  posto em `Agendado` enquanto estava com a Virtual TI (transição gravada
+  durante a posse).
+  `Houve transferência para a Virtual TI com status Agendado` só é `Sim`
+  quando o chamado chegou à Virtual TI já agendado por outro grupo (não só o
+  COI), saiu antes do Início e voltou para ser atendido; a transferência em
+  `Agendado`, sozinha, não basta.
   Os três são informativos e independentes: não mudam tempos, excessos nem
   índices (`docs/virtual-calculation.md`, 7.6).
 - **Data de Encerramento Virtual TI:** o último encerramento da atuação da
