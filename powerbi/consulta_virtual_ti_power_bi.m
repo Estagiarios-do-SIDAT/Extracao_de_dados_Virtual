@@ -1055,7 +1055,8 @@ WHERE x.agendado = 1
 CREATE CLUSTERED INDEX IX_Virt_Agendado ON #Virt_Agendado (id, ini);
 
 --------------------------------------------------------------------------------
--- [9.1] Agendamento Previo com Reentrada (diagnostico, 2026-12-09): chamado
+-- [9.1] Retorno apos agendamento de outro grupo (diagnostico; criado em
+--     2026-12-09 como 'Agendamento Previo com Reentrada', so o nome mudou): chamado
 --     que chegou a Virtual TI ja agendado por outro grupo, saiu da Virtual TI
 --     antes do Inicio e voltou depois para ser atendido. Todas as condicoes
 --     valem para a MESMA entrada E:
@@ -1073,7 +1074,7 @@ CREATE CLUSTERED INDEX IX_Virt_Agendado ON #Virt_Agendado (id, ini);
 --     Ordem dos eventos: system_time e act_log.id (empate no mesmo segundo
 --     resolvido pelo id). Reaproveita #Virt_LinhaGrupo e #Virt_StatusLinha:
 --     nenhuma leitura nova do act_log. Informativo: nao muda tempo, excesso,
---     indice, FAIA nem FARC, e e independente de [Agendado pela Virtual TI].
+--     indice, FAIA nem FARC, e e independente de [Agendado na Virtual TI].
 --------------------------------------------------------------------------------
 IF OBJECT_ID('tempdb..#Virt_AgPrevio') IS NOT NULL DROP TABLE #Virt_AgPrevio;
 SELECT DISTINCT e.id
@@ -1407,8 +1408,8 @@ SELECT
     CASE WHEN @DataReferencia = N'FECHAMENTO'
          THEN COALESCE(gi.grupo_ultima_transferencia, gi.grupo_inicial)
          ELSE COALESCE(gres.grupo_para, gi.grupo_inicial) END AS [Grupo],
-    -- Agendado pela Virtual TI (ate 2026-12-09 [Houve Agendamento]; so o nome
-    -- mudou): houve ao menos uma transicao com DESTINO 'Agendado' (em qualquer
+    -- Agendado na Virtual TI (antes [Houve Agendamento] e [Agendado pela
+    -- Virtual TI]; so o nome mudou): houve ao menos uma transicao com DESTINO 'Agendado' (em qualquer
     -- registro de status do act_log) feita com o chamado sob responsabilidade
     -- da Virtual TI, com o mesmo criterio de posse do Inicio. Chamado que ja
     -- chega agendado, sem novo agendamento na posse, fica 'Não'. Informativo:
@@ -1435,10 +1436,10 @@ SELECT
                               AND s.momento <= l.system_time
                       )
               )
-         ) THEN N'Sim' ELSE N'Não' END AS [Agendado pela Virtual TI],
-    -- Agendamento Previo com Reentrada: bloco [9.1]. Informativo e independente
-    -- da coluna anterior.
-    CASE WHEN ap.id IS NOT NULL THEN N'Sim' ELSE N'Não' END AS [Agendamento Prévio com Reentrada],
+         ) THEN N'Sim' ELSE N'Não' END AS [Agendado na Virtual TI],
+    -- Retorno apos agendamento de outro grupo (antes [Agendamento Previo com
+    -- Reentrada]): bloco [9.1]. Informativo e independente da coluna anterior.
+    CASE WHEN ap.id IS NOT NULL THEN N'Sim' ELSE N'Não' END AS [Retorno após agendamento de outro grupo],
     -- Data de Encerramento Virtual TI: bloco [6.3]. Nao e o fechamento (close_date)
     -- nem substitui a Resolucao.
     m.encerramento_virtual AS [Data de Encerramento Virtual TI],
@@ -1537,8 +1538,8 @@ SELECT
     [Justificativa],
     [Situação Meta Resolução],
     [Grupo],
-    [Agendado pela Virtual TI],
-    [Agendamento Prévio com Reentrada],
+    [Agendado na Virtual TI],
+    [Retorno após agendamento de outro grupo],
     [Data de Encerramento Virtual TI],
     [Tempo Total Virtual TI]
 FROM #Virt_Saida

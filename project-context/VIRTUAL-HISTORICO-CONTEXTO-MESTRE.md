@@ -1648,3 +1648,100 @@ Arquivos: `queries/consulta_virtual_ti_faia_farc.sql` ([9.1] e [12]),
 PBIP de trabalho em `pbix-trabalho-2026-12-08\Virtual TI\pbip\`; cópias antes
 desta etapa em `paineis-backup-2026-12-09c\`. Nada publicado no Power BI
 Service nem trocado no SharePoint.
+
+### 2026-12-09 (3ª) — nomes das colunas 39 e 40 e Limpar filtros dentro do bloco Filtros
+
+**Pedido.** Nomes mais intuitivos para as duas colunas de agendamento (sem
+mudar a lógica) e a pílula Limpar filtros dentro do bloco Filtros, com o mesmo
+tamanho e estilo nos quatro painéis (Virtual TI, Decision, Protect4, COI).
+
+**Nomes finais.**
+
+| Coluna | Antes | Agora |
+|---|---|---|
+| 39 | `Agendado pela Virtual TI` | `Agendado na Virtual TI` |
+| 40 | `Agendamento Prévio com Reentrada` | `Retorno após agendamento de outro grupo` |
+
+- *na* e não *pela*: a regra olha o grupo responsável no momento do evento
+  (mesmo critério de posse do Início), não quem registrou o agendamento. Um
+  agendamento gravado por alguém de fora enquanto o chamado estava com a
+  Virtual TI conta; um agendamento gravado por um analista da Virtual TI com o
+  chamado em outro grupo não conta.
+- A sugestão *Retorno após agendamento do COI* não correspondia à regra: a
+  condição 3 do [9.1] aceita **qualquer grupo** que não seja a Virtual TI como
+  autor do agendamento prévio (o motor não testa COI). Nos casos reais até
+  09/12/2026 foi sempre o COI, mas o nome precisa valer para qualquer grupo;
+  daí *de outro grupo*. O nome também deixa claro o fluxo: agendado fora,
+  chegou, saiu e voltou.
+
+**Lógica intocada.** Só os aliases do SELECT final e os comentários ([9.1],
+[12]) mudaram. Validação no SQL Server, mesma consulta antes e depois,
+comparada célula a célula (nomes mapeados):
+
+| Janela | Linhas | Células | Diferenças | Tempo antes | Tempo depois |
+|---|---|---|---|---|---|
+| 12 meses | 304 = 304 | 12.768 | 0 | 10,8 s | 9,5 s |
+| Histórico | 343 = 343 | 14.406 | 0 | 194,6 s | 186,6 s |
+
+Mesma ordem de colunas. Novo SHA256 LF do bloco `MOTOR VIRTUAL_TI` (de
+`>>> MOTOR VIRTUAL_TI` até `<<<`, inclusive, mais quebra final):
+`f6882139dcc8cffffa8f911c0af02d10b8df4b7842ba0b21c2857c6512e72489`.
+
+**Power BI (Virtual TI).** Colunas renomeadas no modelo (mesmos
+`lineageTag`), partição `Consulta` com o `.m` regenerado, `Documentacao` com o
+HTML novo, tabela da Apuração com os novos nomes (mesma posição, lado a lado).
+Atualização completa via XMLA (58 s). O diálogo de consulta nativa apareceu;
+o SQL exibido foi lido e era idêntico ao validado, mas o diálogo fechou antes
+do clique e a atualização concluiu mesmo assim. Comparação com o PBIX v2 por
+SDM e coluna: 304 linhas, mesmas chaves, 13.072 células, **0 diferenças**.
+`Agendado na Virtual TI` = Sim em 12 chamados; `Retorno após agendamento de
+outro grupo` = Sim em 1731379 e 1732031; Tini 1731379 = 0:02:15,
+1732031 = 0:03:45, 1731978 = 0:00:00 (iguais aos anteriores). Fotografia do
+modelo: 73 de 78 itens iguais, diferentes só `Consulta`, `Documentacao`
+(partição e tabela) e `Atualizacao`. PBIX salvo e reaberto: 78 de 78 iguais.
+
+**Limpar filtros.** Componente compartilhado `COI/Botão Limpar filtro`
+(`134:993`) reduzido para **113 × 24**: largura fixa, conteúdo centralizado,
+padding 4/9, espaço 5, ícone 12 × 12, texto DIN Medium 12 (altura de linha
+14), raio 12, borda 1 px `#DCDCDC`. Todas as pílulas dos quatro painéis são
+instâncias dele, sem ajustes locais de tamanho.
+
+| Painel | Página | Posição (x, y) | Onde |
+|---|---|---|---|
+| Virtual TI | Apuração | 561, 138 | bloco Filtros, linha do título, canto direito |
+| Decision | Apuração | 561, 138 | idem |
+| Protect4 | FAIA e FARC | 730, 138 | idem (bloco Filtros mais largo) |
+| COI | 5 páginas | 1139, 86,5 | cartão Mês/Ano, que já é o bloco de filtro do COI (mesmo lugar de antes) |
+
+Filtros (Período, Data inicial/final, Ciclo de apuração, Mês/Ano e demais
+segmentações) não mudaram de tamanho nem de posição; o menu superior e a
+documentação centralizada também não. Ações dos botões e indicadores
+intocados (só posição e tamanho da área clicável). No COI, a cópia local da
+pílula dentro do componente de filtro foi trocada por instância do componente
+compartilhado; o texto continua *Limpar filtro* (um filtro só).
+
+**Outros painéis.** Sem atualização de dados. Decision 79 de 79, Protect4 61
+de 61 e COI 66 de 66 itens iguais aos PBIX anteriores, abertos do PBIP e
+reabertos do PBIX novo. Telas conferidas: Decision Apuração, Protect4 FAIA e
+FARC (ciclo 24/10–23/11/2026: 223 / 2 / 2), COI Visão Geral, Movimentação,
+Por Membro, Por Tipo e Satisfação; pílula dentro do bloco, sem sobreposição
+nem corte, e mesmas telas no PBIX reaberto.
+
+Limitação: os botões não foram clicados (no Desktop a ação pede Ctrl+clique e
+o acionamento por UI Automation só seleciona o botão); ação e destino
+conferidos na configuração.
+
+Arquivos: `queries/consulta_virtual_ti_faia_farc.sql`,
+`powerbi/consulta_virtual_ti_power_bi.m` (gerado por
+`tools/gerar_powerbi_m.ps1`), `docs/virtual-calculation.md` (1, 7.6, 8),
+`powerbi/powerbi-query.md`, `powerbi/documentacao-powerbi-virtual.html`,
+`README.md`. Layouts em `Painéis\*\Assets\Layouts\`. PBIX novos (não
+versionados):
+
+- `C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Virtual TI\painel-virtual-atualizado-2026-12-09-v3.pbix`
+- `C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Decision\painel-decision-atualizado-2026-12-09-v4.pbix`
+- `C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Protect4\painel-protect4-atualizado-2026-12-09-v4.pbix`
+- `C:\Users\X04758606161\Documents\FAIA FARC\Painéis\COI\painel-coi-atualizado-2026-12-09-v3.pbix`
+
+Cópias antes desta etapa em `paineis-backup-2026-12-09d\`. Nada publicado no
+Power BI Service nem trocado no SharePoint.
