@@ -75,7 +75,7 @@ Uma linha por chamado. As colunas vêm em blocos (lista completa na seção 8):
 | A — identificação e datas | 1 a 9: do `ID Chamado` até `Data/Hora Fechamento` |
 | B — apuração | 10 a 24: `Tini (h)` até `Indice FAIA` |
 | C — contexto | 25 a 37: `Status` até `Situação Meta Resolução` |
-| D — grupo, agendamento, encerramento e tempo total | 38: `Grupo`; 39: `Agendamento durante a posse da Virtual TI`; 40: `Houve transferência para a Virtual TI com status Agendado`; 41: `Data de Encerramento Virtual TI`; 42: `Tempo Total Virtual TI` |
+| D — grupo, agendamento, encerramento e tempo total | 38: `Grupo`; 39: `Agendamento na posse da Virtual TI`; 40: `Transferido à Virtual TI em Agendado`; 41: `Data de Encerramento Virtual TI`; 42: `Tempo Total Virtual TI` |
 
 ## 2. Escopo e período
 
@@ -474,6 +474,30 @@ Exemplo (SDM 1698592, duas passagens):
 Tini 0:01:27   Tsol 2:09:24   Tempo Parada Contagem NMS 0:03:09
 ```
 
+A espera em `Aguarda atendimento` depois de uma reentrada posterior ao Início
+(0:01:42 acima) não volta ao `Tini`: o primeiro atendimento é congelado no
+primeiro Início. É o mesmo princípio da Decision e da Protect4, em que a
+`Data Captura` é a primeira ida para `Em andamento` depois da primeira entrada
+no grupo e o `Tempo Primeiro Atendimento` termina nela (conferido em
+2026-12-10 nos chamados reais com reentrada em `Aguarda atendimento` depois da
+captura: 1.193 de 1.193 na Protect4 e 11 de 12 na Decision mantêm a primeira
+captura; o 12º, 1424884, nasceu na Decision e tem captura ainda anterior).
+Exemplo (SDM 1731978):
+
+```text
+15/09 12:19:47 entrada na Virtual TI (Agendado)             desconto Tini 0:21:35
+15/09 12:41:22 Em andamento -> Início                       Tsol        0:01:23
+15/09 12:42:45 Agendado e saída para o COI                  fora da posse
+21/09 10:30:52 reentrada (Aguarda atendimento)              pausa       0:03:35
+21/09 10:34:27 Em andamento                                 Tsol      270:31:54
+02/10 17:06:21 Em homologação -> Resolução
+Tini 0:00:00   Tsol 270:33:17   Tempo Parada Contagem NMS 0:25:10
+```
+
+Se a reentrada ocorre **antes** do Início, a espera conta no `Tini`, porque o
+chamado ainda não foi atendido (seção 4; ex.: 1731379, `Tini` 0:02:15 e
+1732031, `Tini` 0:03:45, ambos na 2ª passagem).
+
 Um chamado em `Agendado` por meses dentro da posse (rotinas que a Virtual TI
 reagenda) acumula esse tempo em `Tempo Parada Contagem NMS`, e não em `Tsol`.
 Exemplo: 1651174 ficou nove meses quase todo em `Agendado`; `Tsol` 4:55:25,
@@ -563,49 +587,76 @@ Diferenças em relação à Decision:
 | Coluna | Pergunta | Fonte | Depende da posse? | Valores |
 |---|---|---|---|---|
 | `Indicador Reabertura` | o chamado foi reaberto? | `act_log` com tipo contendo `reab` ou descrição/ação contendo `reabert`, em todo o histórico do chamado | não | `Sim` / `Não` |
-| `Agendamento durante a posse da Virtual TI` | o chamado foi posto em `Agendado` enquanto estava com a Virtual TI? | registro de status com **destino** `Agendado` (código `AGENDADO`) gravado com o chamado sob responsabilidade da Virtual TI (mesmo critério de posse do Início) | sim | `Sim` / `Não` |
-| `Houve transferência para a Virtual TI com status Agendado` | o chamado chegou à Virtual TI já agendado por outro grupo, saiu antes do Início e voltou para ser atendido? (não basta a transferência em `Agendado`) | linha de grupo e linha de status do motor (abaixo) | sim | `Sim` / `Não` |
+| `Agendamento na posse da Virtual TI` | o chamado foi posto em `Agendado` enquanto estava com a Virtual TI? | registro de status com **destino** `Agendado` (código `AGENDADO`) gravado com o chamado sob responsabilidade da Virtual TI (critério de posse do Início, exceto que o registro gravado no mesmo segundo da entrada conta como posse) | sim | `Sim` / `Não` |
+| `Transferido à Virtual TI em Agendado` | o chamado entrou na Virtual TI, vindo de outro grupo, já em `Agendado`? | linha de grupo e linha de status do motor (abaixo) | sim | `Sim` / `Não` |
 
 Os indicadores não mudam tempos, excessos nem índices. As duas colunas de
 agendamento são independentes: um chamado pode ter `Sim` em uma, nas duas ou em
 nenhuma.
 
-**`Agendamento durante a posse da Virtual TI`** (antes `Houve Agendamento`,
-`Agendado pela Virtual TI` e `Agendado na Virtual TI`, os dois últimos em
-2026-12-09; mudou só o nome). Conta a **transição** para `Agendado`, não o status: um chamado que já
+**`Agendamento na posse da Virtual TI`** (antes `Houve Agendamento`,
+`Agendado pela Virtual TI`, `Agendado na Virtual TI` e `Agendamento durante a
+posse da Virtual TI`, os três últimos em 2026-12-09; mudou só o nome). Detecta
+o **início** de um agendamento dentro da posse, não a sobreposição entre posse
+e `Agendado`. Conta a **transição** para `Agendado`, não o status: um chamado que já
 chega agendado e não é reagendado na posse fica `Não`. O grupo considerado é o
 responsável no instante do evento, pela linha do tempo de transferências; não
-se usa o grupo atual nem o cadastro do analista (por isso "durante a posse":
-conta o grupo responsável, não quem registrou). Evento gravado no mesmo
-segundo de uma saída da Virtual TI não conta como posse (critério de posse do
-Início, por segundo).
+se usa o grupo atual nem o cadastro do analista (por isso "na posse":
+conta o grupo responsável, não quem registrou).
 
-**`Houve transferência para a Virtual TI com status Agendado`** (criada em
-2026-12-09 como `Agendamento Prévio com Reentrada`, depois
-`Retorno após agendamento de outro grupo`; mudou só o nome). **Atenção ao nome:** ele resume
-só o começo do fluxo (condições 1 e 2 abaixo). Ter chegado à Virtual TI por
-transferência com o chamado em `Agendado` não basta para `Sim`: as cinco
-condições precisam valer. Nos 12 meses até 09/12/2026, três chamados chegaram
-assim (1731379, 1731978, 1732031); só dois são `Sim`. Marca o fluxo em que o
-tempo agendado fica fora do `Tini` porque o chamado ainda não tinha sido
-atendido (7.1, 1731379). `Sim` quando existe uma entrada E na Virtual TI em que,
-ao mesmo tempo:
+**Empate no mesmo segundo (revisão complementar de 2026-12-10).** O SDM grava
+agendar e transferir, feitos na mesma tela, como registros distintos do
+`act_log` com o mesmo `system_time`. Para as duas colunas de agendamento, os
+registros gravados no mesmo segundo de uma transferência de grupo pertencem ao
+grupo de **destino**: um agendamento no mesmo segundo da **entrada** na
+Virtual TI conta como agendamento na posse; um no mesmo segundo da **saída**
+pertence ao grupo que recebe o chamado. A ordem dos `act_log.id` dentro do
+segundo não é usada como ordem de negócio. No SDM 1731978 o agendamento das
+12:19:47 (26072519) foi gravado com a transferência para a Virtual TI
+(26072521): coluna 39 `Sim`. O das 12:42:45 (26072688), gravado com a
+devolução ao COI (26072690), pertence ao COI. Até a revisão complementar a
+coluna exigia entrada estritamente anterior e o 1731978 era `Não`.
 
-1. E é uma transferência de outro grupo para a Virtual TI;
-2. no instante de E o chamado estava em `Agendado`;
-3. esse `Agendado` foi posto com o chamado fora da Virtual TI (grupo
-   responsável no evento do agendamento). Vale **qualquer grupo** que não seja
-   a Virtual TI, não só o COI; nos casos reais até 09/12/2026 foi sempre o COI;
-4. E e a primeira saída da Virtual TI depois de E aconteceram antes do Início
-   (seção 4, com os fallbacks): o atendimento não começou nessa passagem;
-5. o chamado voltou à Virtual TI depois dessa saída, até o Início.
+Esse empate vale **só** para as colunas informativas. O critério de posse do
+Início e do fallback de atividade (seção 4) não foi alterado: lá um registro
+no mesmo segundo da entrada ou da saída continua fora da posse.
 
-Ordem dos eventos: `system_time` e `act_log.id` (empates no mesmo segundo pelo
-id). Usa as mesmas linhas de grupo e de status do motor, sem nova leitura do
-`act_log`, e não depende de datas, do valor do `Tini` nem de número, categoria
-ou resumo do chamado. Exemplos (12 meses até 09/12/2026): 1731379 e 1732031
-são `Sim`; 1731978 é `Não` (chegou agendado pelo COI, mas a Virtual TI iniciou o
-atendimento na primeira passagem, antes de devolvê-lo ao COI).
+**`Transferido à Virtual TI em Agendado`** (criada em 2026-12-09 como
+`Agendamento Prévio com Reentrada`, depois `Retorno após agendamento de outro
+grupo` e `Houve transferência para a Virtual TI com status Agendado`). Até
+2026-12-09 exigia cinco condições (agendado fora da Virtual TI, saída antes do
+Início e reentrada até o Início); **desde 2026-12-10 a regra é a do nome**:
+`Sim` quando existe ao menos uma entrada E na Virtual TI em que
+
+1. E é uma transferência de outro grupo para a Virtual TI (quem nasceu na
+   Virtual TI não tem essa entrada); e
+2. o chamado **já** estava em `Agendado` antes de E: o último status gravado
+   num **segundo anterior** ao da transferência era `Agendado` (linha de status
+   do motor; a linha da abertura vale também quando a entrada é no mesmo
+   segundo da abertura). Um agendamento gravado no **mesmo segundo** da
+   transferência não basta: pela regra de empate acima ele pertence à posse
+   da Virtual TI (coluna 39). Até a revisão complementar de 2026-12-10 esse
+   caso contava como `Sim` (SDM 1731978: `act_log` 26072519 `Em andamento` →
+   `Agendado` e 26072521 `COI` → `Fornecedores - Virtual`, às 12:19:47 de
+   15/09/2026, ambos de Elton Freitas de Santana; o status anterior, das
+   12:14:48, era `Em andamento`), e o 1731978 passou a `Não`.
+
+Independe de saídas e retornos posteriores, de transferências posteriores, de
+quem agendou (COI, outro grupo ou a própria Virtual TI numa passagem anterior)
+e de o atendimento ter começado ou não naquela passagem. Uma vez `Sim`, fica
+`Sim`. Usa as mesmas linhas de grupo e de status do motor (e o registro de
+status do próprio segundo da entrada), sem nova leitura do `act_log`, e não
+depende de datas, do valor do `Tini` nem de número, categoria ou resumo do
+chamado. Nos 12 meses até 09/12/2026 são `Sim` 1731379 e 1732031 (agendados
+em 13/09 e 15/09, dias antes da entrada de 17/09/2026).
+
+**Agendado no tempo.** As colunas são só informativas. O tempo em `Agendado`
+já não conta no `Tini` (bloco [10]: posse ∩ `Agendado` até o Início é
+descontada em todas as janelas, inclusive quando o chamado chega agendado e
+mesmo sem saída e reentrada) nem no `Tsol` (só status ativos). Conferido em
+2026-12-10 chamado a chamado: a sobreposição posse × `Agendado` antes do Início
+calculada de forma independente é igual ao desconto, e a sobreposição dos
+trechos do `Tsol` com `Agendado` é zero.
 
 ## 8. Mapa das colunas
 
@@ -649,8 +700,8 @@ atendimento na primeira passagem, antes de devolvê-lo ao COI).
 | 36 | Justificativa | — | `-` | — |
 | 37 | Situação Meta Resolução | 19 | `Atende` / `Não Atende` / `N/A` | — |
 | 38 | Grupo | `act_log` (transferências) | grupo no fechamento ou na resolução | — |
-| 39 | Agendamento durante a posse da Virtual TI | `act_log` | `Sim` / `Não` (7.6) | — |
-| 40 | Houve transferência para a Virtual TI com status Agendado | linha de grupo e de status | `Sim` / `Não` (7.6) | — |
+| 39 | Agendamento na posse da Virtual TI | `act_log` | `Sim` / `Não` (7.6) | — |
+| 40 | Transferido à Virtual TI em Agendado | linha de grupo e de status | `Sim` / `Não` (7.6) | — |
 | 41 | Data de Encerramento Virtual TI | `act_log` | informativa (seção 4) | — |
 | 42 | Tempo Total Virtual TI | janelas de posse até 8, qualquer status | corrido; = 11 + 31; informativo (7.2) | — |
 
@@ -658,7 +709,7 @@ atendimento na primeira passagem, antes de devolvê-lo ao COI).
 
 Em 2026-10-08 a coluna `Prioridade` passou a trazer o número com o nome (`3` → `3 - Média`), nos mesmos rótulos da `Severidade` da Protect4 e da Decision. É só apresentação: as metas e os fatores (junção com os parâmetros) e a `Chave` continuam usando o número (`call_req.priority`), e nenhuma outra coluna mudou.
 
-Ainda em 2026-10-08, `Indicador de Agendamento` passou a se chamar `Houve Agendamento` (mesma posição 39, mesma regra e mesmos valores `Sim`/`Não`). Em 2026-12-09 passou a `Agendado pela Virtual TI` (mesma posição, regra e valores) e entrou a coluna 40, `Agendamento Prévio com Reentrada` (7.6); `Data de Encerramento Virtual TI` e `Tempo Total Virtual TI` passaram a 41 e 42. Ainda em 2026-12-09 (3ª rodada), para ficarem mais claros a quem usa o painel, os nomes passaram a `Agendado na Virtual TI` (39) e `Retorno após agendamento de outro grupo` (40), sem mudança de regra, posição ou valores. Na 4ª rodada do mesmo dia, a pedido, passaram a `Agendamento durante a posse da Virtual TI` (39) e `Houve transferência para a Virtual TI com status Agendado` (40), também só o nome; o nome da 40 cobre só parte da regra (7.6).
+Ainda em 2026-10-08, `Indicador de Agendamento` passou a se chamar `Houve Agendamento` (mesma posição 39, mesma regra e mesmos valores `Sim`/`Não`). Em 2026-12-09 passou a `Agendado pela Virtual TI` (mesma posição, regra e valores) e entrou a coluna 40, `Agendamento Prévio com Reentrada` (7.6); `Data de Encerramento Virtual TI` e `Tempo Total Virtual TI` passaram a 41 e 42. Ainda em 2026-12-09 (3ª rodada), para ficarem mais claros a quem usa o painel, os nomes passaram a `Agendado na Virtual TI` (39) e `Retorno após agendamento de outro grupo` (40), sem mudança de regra, posição ou valores. Na 4ª rodada do mesmo dia, a pedido, passaram a `Agendamento durante a posse da Virtual TI` (39) e `Houve transferência para a Virtual TI com status Agendado` (40), também só o nome. Em 2026-12-10 passaram aos nomes definitivos, mais curtos, `Agendamento na posse da Virtual TI` (39, só o nome) e `Transferido à Virtual TI em Agendado` (40, com a regra revista para corresponder ao nome; 7.6), nas mesmas posições.
 
 Também em 2026-10-08: `chave` passou a se chamar `Chave` (mesma posição, mesma composição `Tipo|Prioridade|Contagem` e mesmos valores, com a prioridade em número), e entrou a coluna 41, `Tempo Total Virtual TI` (7.2). Nenhuma outra coluna mudou.
 

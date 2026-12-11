@@ -1815,3 +1815,193 @@ versionado):
 Versões anteriores intactas; PBIP de antes desta etapa em
 `paineis-backup-2026-12-09e\`. Decision, Protect4, COI e Figma não foram
 tocados. Nada publicado no Power BI Service nem trocado no SharePoint.
+
+### 2026-12-10 — auditoria de regressão das dez rodadas e regra definitiva das colunas 39 e 40
+
+**Pedido.** Auditar, só leitura, as dez rodadas de 07/12 a 09/12 nos quatro
+painéis, contra uma linha de base anterior a elas, e corrigir de forma
+controlada as colunas de agendamento: coluna 40 passa a seguir o próprio nome
+(houve entrada vinda de outro grupo com o chamado em `Agendado`) e as duas
+colunas recebem nomes definitivos. COI só auditado, sem nenhuma alteração.
+Sem commit nesta etapa.
+
+**Auditoria (Fase A).** Mesma janela, mesmos parâmetros e mesmo calendário
+para todas as versões (12 meses de 01/12/2025 a 10/12/2026 e histórico desde
+2000), comparação por SDM e coluna:
+
+| Versão | 12 meses | Histórico |
+|---|---|---|
+| base `7442518` → `e7fa496` (Agendado fora do Tini) | 3 Tini diminuíram (1731379, 1731978, 1732031; −5:36:43) | 4 Tini diminuíram (−119:58:03); 1647942 passou a FAIA zero (Atende) |
+| `e7fa496` → `3eae1b2` (coluna 40 criada) | 0 diferenças; coluna nova | 0 diferenças; coluna nova |
+| `3eae1b2` → `29f1807` (nomes) | 0 diferenças | 0 diferenças |
+| `29f1807` → esta etapa | só 1731978, coluna 40 `Não` → `Sim` | só 1731978, coluna 40 `Não` → `Sim` |
+
+Nenhum valor aumentou em nenhuma rodada; todas as mudanças de dados foram
+pedidas (rodada de 08/12, desconto do `Agendado` no Tini). Invariantes
+conferidos chamado a chamado (304 e 343): a sobreposição posse × `Agendado`
+antes do Início, calculada de forma independente, é igual ao desconto do
+`Tini`, e o `Tsol` não tem sobreposição com `Agendado`. Não há lacuna no
+motor: nenhuma correção de cálculo foi necessária.
+
+**Regressões funcionais encontradas** (não pedidas; entraram juntas no
+`painel-virtual-atualizado-2026-12-09-v3.pbix`, rodada "2026-12-09 (3ª)", e
+seguiram no v4): o painel passou a abrir na Apuração em vez de no Início; a
+tabela da Apuração ficou ordenada pela coluna 40; o filtro de data ficou
+salvo em 01/09–08/12/2026 em vez de 01/09–30/09/2026. As três foram desfeitas
+nesta etapa (abaixo).
+
+**SDM 1731978.** Entrou na Virtual TI às 12:19:47 de 15/09/2026 na mesma
+operação em que o COI o pôs em `Agendado` (`act_log` 26072519 e 26072521,
+mesmo segundo e mesmo analista); o atendimento começou às 12:41:22 e o
+chamado voltou ao COI às 12:42:45. Pela regra de cinco condições era `Não`
+na coluna 40 (a condição 4 exigia saída antes do Início). Tini 0:00:00 (os
+21:35 em `Agendado` são descontados), Tsol inclui 1:23 em `Em andamento`.
+Coluna 39 `Não`: o agendamento foi gravado no mesmo segundo da entrada, ou
+seja, antes de a posse começar.
+
+**Regra nova (Fase B).**
+
+| Coluna | Nome anterior | Nome novo | Regra |
+|---|---|---|---|
+| 39 | `Agendamento durante a posse da Virtual TI` | `Agendamento na posse da Virtual TI` | inalterada: transição para `Agendado` gravada com o chamado sob a Virtual TI (posse pelo critério do Início, segundo estrito) |
+| 40 | `Houve transferência para a Virtual TI com status Agendado` | `Transferido à Virtual TI em Agendado` | `Sim` se houver ao menos uma entrada vinda de outro grupo com o chamado em `Agendado` (status em vigor antes da transferência, ordem `system_time` e `act_log.id`, ou transição para `Agendado` no mesmo segundo da transferência); independe de saídas, reentradas, de quem agendou e do atendimento |
+
+Bloco [9.1] reescrito (mesmas linhas de grupo e status do motor, sem nova
+leitura do `act_log`); aliases do SELECT final; mesmas 42 colunas, mesma
+ordem e mesmos tipos. Resultado: 12 meses, coluna 39 = Sim em 12, coluna 40 =
+Sim em 3 (1731379, 1731978, 1732031); histórico, 19 e 3. Nenhuma outra
+coluna mudou (12.768 e 14.406 células conferidas).
+
+**Power BI.** PBIP de trabalho: colunas renomeadas (mesmos `lineageTag`),
+partição `Consulta` com o `.m` regenerado por `tools/gerar_powerbi_m.ps1`,
+`Documentacao` com o HTML novo, tabela da Apuração com os novos nomes e sem
+ordenação salva, filtro de data de volta a 01/09–30/09/2026 e página ativa
+Início. Atualização completa via XMLA; o diálogo de consulta nativa mostrou
+SQL idêntico ao validado (fonte `bdados-14r;mdb`) e só então foi aprovado.
+Contra o v4: 304 → 306 linhas (1753527 e 1753779 abertos em 10/12), única
+célula alterada 1731978 coluna 40 `Não` → `Sim`; colunas 39 e 40 iguais ao
+SQL; medidas, relações e demais itens iguais. Tela: abre no Início, Apuração
+com 21 analisados, 0 FAIA, 0 FARC no período salvo; os dois cabeçalhos
+aparecem inteiros, numa linha. PBIX salvo e reaberto: 78 de 78 itens iguais
+ao modelo atualizado.
+
+Arquivos: `queries/consulta_virtual_ti_faia_farc.sql`,
+`powerbi/consulta_virtual_ti_power_bi.m`, `docs/virtual-calculation.md`
+(1, 7.6, 8, 8.1), `powerbi/powerbi-query.md`,
+`powerbi/documentacao-powerbi-virtual.html`, `README.md`, este histórico.
+PBIX novo (não versionado):
+`C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Virtual TI\painel-virtual-atualizado-2026-12-10-v5.pbix`.
+Versões anteriores intactas; cópias de antes desta etapa em
+`paineis-backup-2026-12-10\` (PBIP, PBIX v4 e repositório sem `.git`).
+Sem commit nem push; nada publicado no Power BI Service nem trocado no
+SharePoint. COI não alterado (47 arquivos com o mesmo SHA256 antes e depois).
+
+### 2026-12-10 (complementar) — empate no mesmo segundo nas colunas 39 e 40 e Tini após reentrada
+
+**Pedido.** Para o SDM 1731978 o esperado é `Agendamento na posse da Virtual
+TI` = `Sim` e `Transferido à Virtual TI em Agendado` = `Não`: a coluna 40 só
+deve ser `Sim` quando o status já era `Agendado` antes da transferência, sem
+tratar automaticamente eventos do mesmo segundo como transferência em
+`Agendado`. Regra geral, sem exceção por SDM. Investigar também se a espera de
+00:03:35 em `Aguarda atendimento` da 2ª posse (21/09 10:30:52–10:34:27) deve
+entrar no `Tini`, com base nas regras vigentes da Decision e da Protect4.
+
+**Ordem dos registros (act_log, 15/09/2026).** 12:14:48 26072481 `Aberto` →
+`Em andamento` (COI). 12:19:47: 26072519 `Em andamento` → `Agendado`, 26072520
+anexo, 26072521 TR `COI` → `Fornecedores - Virtual` (todos de Elton Freitas
+de Santana). 12:41:22: 26072685 `Agendado` → `Em andamento`, 26072686
+SLARESUME, 26072687 responsável (Rodrigo dos Santos Oliveira). 12:42:45:
+26072688 `Em andamento` → `Agendado`, 26072689 SLADELAY, 26072690 TR
+`Fornecedores - Virtual` → `COI` (Elton). 21/09 10:30:52: 26100757
+`Em andamento` → `Aguarda atendimento`, 26100758 TR `COI` → `Fornecedores -
+Virtual`; 10:34:27 26100821 `Aguarda atendimento` → `Em andamento` (Rodrigo).
+Nos três segundos com transferência o id do ST é **menor** que o do TR. O
+`audit_log` e as visões `View_Audit_Group`/`View_Audit_Status` estão vazios
+nesta base: não há outra fonte de ordem dentro do segundo.
+
+**Regra adotada (geral).** Registros gravados no mesmo segundo de uma
+transferência de grupo são da mesma operação do SDM e pertencem ao grupo de
+**destino**; a ordem dos ids dentro do segundo não é usada como ordem de
+negócio. Coluna 39: entrada `<=` evento (antes `<`), saída no intervalo
+[entrada, evento] continua excluindo. Coluna 40: status em vigor num segundo
+**anterior** ao da entrada (a linha da abertura vale também no mesmo segundo
+da abertura); removida a condição "agendado no mesmo segundo da entrada". O
+critério de posse do Início e do fallback de atividade **não** mudou (lá o
+mesmo segundo da entrada ou da saída continua fora da posse): a regra de
+empate vale só para as duas colunas informativas. Pela ordem pura dos ids o
+1731978 seria `Sim` nas duas colunas; o resultado pedido só é obtido com a
+atribuição ao destino, e isso foi registrado.
+
+**Resultado.** Mesma população, janela (@DataFim 10/12/2026; 12 meses e
+histórico), parâmetros e calendário: 304 e 343 chamados; **uma** linha muda
+nas duas janelas: 1731978 coluna 39 `Não` → `Sim` e coluna 40 `Sim` → `Não`.
+Nenhum tempo, excesso, índice, FAIA ou FARC mudou. Coluna 39 = `Sim` em 13
+(12 meses) e 20 (histórico); coluna 40 = `Sim` em 2 (1731379 e 1732031, ambos
+agendados dias antes da entrada de 17/09, inalterados: `Tini` 0:02:15 e
+0:03:45).
+
+**Tini após reentrada.** Na Decision e na Protect4 a `Data Captura` é a
+primeira ida para `Em andamento` depois da primeira entrada e o `Tempo
+Primeiro Atendimento` termina nela (`MIN` sobre o act_log a partir da 1ª
+entrada). Conferido nos dados reais: chamados com reentrada em `Aguarda
+atendimento` depois da captura mantêm a primeira captura em 1.193 de 1.193
+(Protect4) e 11 de 12 (Decision; o 1424884 nasceu na Decision e tem captura
+ainda anterior). Ex.: Protect4 1225173, TPA 0:41:05 = entrada → 1ª captura,
+sem os 216 s de espera da reentrada. É a regra já vigente na Virtual TI
+(primeiro atendimento congelado): os 00:03:35 do 1731978 ficam fora do `Tini`
+e, por `Aguarda atendimento` não ser status ativo, também fora do `Tsol`
+(estão em `Tempo Parada Contagem NMS`). Divergência registrada e preservada:
+no `Tempo de Atendimento` da Decision `Aguarda atendimento` é ativo; na
+Protect4 e na Virtual TI pausa.
+
+**Cálculo do 1731978.** Posse 1: 15/09 12:19:47–12:42:45 (1378 s), `Agendado`
+12:19:47–12:41:22 (1295 s, descontado do `Tini`), `Em andamento`
+12:41:22–12:42:45 (83 s, `Tsol`). Início 15/09 12:41:22 (congelado). Posse 2:
+21/09 10:30:52 até a Resolução 02/10 17:06:21 (974129 s), `Aguarda
+atendimento` 215 s (pausa), `Em andamento` 973914 s. `Tini` = R − A = 1295 −
+1295 = 0:00:00 (TCU 0:00:00 / fora 0:00:00); `Tsol` = 83 + 973914 = 270:33:17
+(Horário TCU 114:33:17, fora 156:00:00); parada 0:25:10; `Tempo Total
+Virtual TI` 270:58:27. Solicitação P3, Horário TCU: meta 4:00:00/60:00:00;
+excesso de resposta 0 → índice FAIA 0 (fator 0,4); excesso de resolução
+54:33:17 → índice FARC 10,910944 (fator 0,2). Nenhum valor mudou nesta etapa.
+
+**Power BI.** Partição `Consulta` com o `.m` regenerado e `Documentacao` com o
+HTML novo; nada mais no PBIP. Atualização completa via XMLA; o diálogo de
+consulta nativa mostrou SQL idêntico ao do repositório (fonte
+`bdados-14r;mdb`) e só então foi aprovado. Contra o v5: 306 linhas, 2 células
+(1731978, colunas 39 e 40), colunas 39/40 iguais ao SQL; 73 de 78 itens do
+modelo iguais (os 5 restantes: texto da consulta, documentação e dados).
+Filtro 01/09–30/09/2026 e demais configurações preservados; abre no Início.
+PBIX salvo e reaberto: 78 de 78 itens iguais.
+
+Arquivos: `queries/consulta_virtual_ti_faia_farc.sql` ([9.1] e coluna 39),
+`powerbi/consulta_virtual_ti_power_bi.m`, `docs/virtual-calculation.md`
+(seção 4/Tsol e 7.6), `powerbi/powerbi-query.md`,
+`powerbi/documentacao-powerbi-virtual.html`, `README.md`, este histórico.
+PBIX novo (não versionado):
+`C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Virtual TI\painel-virtual-atualizado-2026-12-10-v6.pbix`.
+Cópias de antes desta etapa em `paineis-backup-2026-12-10b\`; backups e PBIX
+anteriores intactos. Sem commit nem push; nada publicado no Power BI Service
+nem trocado no SharePoint. COI não alterado.
+
+### 2026-12-11 — aprovação da rodada complementar e versionamento
+
+O usuário aprovou os resultados da rodada complementar de 2026-12-10 e
+**confirmou a convenção das duas colunas informativas**:
+
+- `Agendamento na posse da Virtual TI`: o agendamento registrado no mesmo
+  segundo da transferência pertence ao grupo de destino;
+- `Transferido à Virtual TI em Agendado`: exige que o chamado já estivesse em
+  `Agendado` num segundo anterior ao da transferência.
+
+A convenção é específica dessas duas colunas: a regra de captura do primeiro
+atendimento (Início/fallback) e os motores de cálculo não mudam.
+
+Resultados aprovados: 1731379 `Não`/`Sim`, `Tini` 0:02:15; 1732031
+`Não`/`Sim`, `Tini` 0:03:45; 1731978 `Sim`/`Não`, `Tini` 0:00:00 e
+`Tsol` 270:33:17, com os 0:03:35 em `Aguarda atendimento` após a reentrada
+fora do `Tini` e do `Tsol`. Painel definitivo:
+`C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Virtual TI\painel-virtual-atualizado-2026-12-10-v6.pbix`.
+Relatórios e CSVs das auditorias de 2026-12-10, fora do Git e do SharePoint:
+`C:\Users\X04758606161\Documents\FAIA FARC\Documentos e Relatórios\Auditorias\2026-12-10\`.
+Nenhum cálculo foi alterado nesta etapa; COI intacto.

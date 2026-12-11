@@ -874,29 +874,35 @@ WHERE x.agendado = 1
 CREATE CLUSTERED INDEX IX_Virt_Agendado ON #Virt_Agendado (id, ini);
 
 --------------------------------------------------------------------------------
--- [9.1] Houve transferencia para a Virtual TI com status Agendado
---     (diagnostico; criado em 2026-12-09 como 'Agendamento Previo com
---     Reentrada', depois 'Retorno apos agendamento de outro grupo'; so o nome
---     mudou). O nome resume so as condicoes 1 e 2; a regra exige as 5: chamado
---     que chegou a Virtual TI ja agendado por outro grupo, saiu da Virtual TI
---     antes do Inicio e voltou depois para ser atendido. Todas as condicoes
---     valem para a MESMA entrada E:
---       1. E e uma entrada vinda de outro grupo (transferencia de grupo para a
---          Virtual TI; quem nasceu na Virtual TI nao tem essa entrada);
---       2. no instante de E o status era 'Agendado' (linha de status de [9]);
---       3. esse trecho 'Agendado' comecou com o chamado FORA da Virtual TI: o
---          grupo responsavel no evento que pos o chamado em 'Agendado' (linha
---          de grupo de [6.1]) nao era a Virtual TI. Nao se usa o grupo atual
---          nem o cadastro do analista;
---       4. E aconteceu antes do Inicio, e a primeira saida da Virtual TI
---          depois de E tambem (o atendimento nao comecou nessa passagem);
---       5. houve reentrada na Virtual TI depois dessa saida, ate o Inicio.
---     O Inicio e o do bloco [6] (criterios vigentes, com os fallbacks).
---     Ordem dos eventos: system_time e act_log.id (empate no mesmo segundo
---     resolvido pelo id). Reaproveita #Virt_LinhaGrupo e #Virt_StatusLinha:
---     nenhuma leitura nova do act_log. Informativo: nao muda tempo, excesso,
---     indice, FAIA nem FARC, e e independente de
---     [Agendamento durante a posse da Virtual TI].
+-- [9.1] Transferido à Virtual TI em Agendado (informativo; revisado em
+--     2026-12-10). Criado em 2026-12-09 como 'Agendamento Previo com
+--     Reentrada' (depois 'Retorno apos agendamento de outro grupo' e 'Houve
+--     transferencia para a Virtual TI com status Agendado'), com 5 condicoes
+--     (agendado fora da Virtual TI, saida antes do Inicio e reentrada). Desde
+--     2026-12-10 a regra e so a do nome: houve ao menos uma ENTRADA vinda de
+--     outro grupo (transferencia de grupo para a Virtual TI; quem nasceu na
+--     Virtual TI nao tem essa entrada) com o chamado JA em 'Agendado': o
+--     status em vigor antes da entrada era 'Agendado' (linha de status de [9]).
+--     Revisao complementar de 2026-12-10: o status considerado e o ultimo
+--     gravado num SEGUNDO ANTERIOR ao da entrada. Eventos gravados no mesmo
+--     segundo da transferencia de grupo pertencem a mesma operacao do SDM e
+--     sao atribuidos ao grupo de DESTINO (mesmo criterio da coluna [Agendamento
+--     na posse da Virtual TI]); por isso um agendamento gravado no mesmo
+--     segundo da entrada NAO torna o chamado 'transferido em Agendado' - ele
+--     e um agendamento na posse da Virtual TI. Removida a antiga condicao (b)
+--     'agendado no mesmo segundo da entrada'. Caso de referencia: SDM 1731978,
+--     act_log 26072519 (ST para 'Agendado') e 26072521 (TR para a Virtual TI),
+--     ambos em 15/09/2026 12:19:47; o status anterior, gravado em 12:14:48
+--     (26072481), era 'Em andamento' -> 'Não'. O act_log.id do ST e menor que
+--     o do TR; a ordem dos ids dentro do mesmo segundo nao e usada como ordem
+--     de negocio (os dois registros sao da mesma gravacao, mesmo analista).
+--     Independe de saidas e retornos posteriores, de quem agendou (COI, outro
+--     grupo ou a propria Virtual TI numa passagem anterior), de transferencias
+--     posteriores e de o atendimento ter comecado ou nao naquela passagem. Uma
+--     vez 'Sim', fica 'Sim'. Reaproveita #Virt_LinhaGrupo, #Virt_StatusLinha e
+--     #Virt_Log: nenhuma leitura nova do act_log. Informativo: nao muda tempo,
+--     excesso, indice, FAIA nem FARC (o desconto do 'Agendado' no Tini e o do
+--     bloco [10]), e e independente de [Agendamento na posse da Virtual TI].
 --------------------------------------------------------------------------------
 IF OBJECT_ID('tempdb..#Virt_AgPrevio') IS NOT NULL DROP TABLE #Virt_AgPrevio;
 SELECT DISTINCT e.id
@@ -909,65 +915,19 @@ FROM (
 ) AS e
 JOIN #Virt_Chamado AS c
     ON c.id = e.id
--- 2. status em vigor na entrada (ultimo evento de status antes de E)
-CROSS APPLY (
+-- status em vigor antes da entrada: ultimo gravado num segundo anterior (a
+-- linha da abertura, ordem 0, e o status anterior a qualquer evento e vale
+-- tambem quando a entrada ocorre no mesmo segundo da abertura)
+OUTER APPLY (
     SELECT TOP (1) s.agendado
     FROM #Virt_StatusLinha AS s
     WHERE s.id = e.id
-      AND (s.momento < e.momento OR (s.momento = e.momento AND s.ordem < e.ordem))
+      AND (s.momento < e.momento OR (s.momento = e.momento AND s.ordem = 0))
     ORDER BY s.momento DESC, s.ordem DESC
 ) AS se
--- 3. evento que iniciou o trecho 'Agendado' em vigor na entrada: o primeiro
---    evento com agendado = 1 depois do ultimo evento com agendado = 0 antes de E
-OUTER APPLY (
-    SELECT TOP (1) s0.momento, s0.ordem
-    FROM #Virt_StatusLinha AS s0
-    WHERE s0.id = e.id
-      AND s0.agendado = 0
-      AND (s0.momento < e.momento OR (s0.momento = e.momento AND s0.ordem < e.ordem))
-    ORDER BY s0.momento DESC, s0.ordem DESC
-) AS ultimo_nao
-CROSS APPLY (
-    SELECT TOP (1) s1.momento, s1.ordem
-    FROM #Virt_StatusLinha AS s1
-    WHERE s1.id = e.id
-      AND s1.agendado = 1
-      AND (ultimo_nao.momento IS NULL
-           OR s1.momento > ultimo_nao.momento
-           OR (s1.momento = ultimo_nao.momento AND s1.ordem > ultimo_nao.ordem))
-    ORDER BY s1.momento, s1.ordem
-) AS ag
--- grupo responsavel no evento do agendamento
-CROSS APPLY (
-    SELECT TOP (1) g2.na_virtual
-    FROM #Virt_LinhaGrupo AS g2
-    WHERE g2.id = e.id
-      AND (g2.momento < ag.momento OR (g2.momento = ag.momento AND g2.ordem <= ag.ordem))
-    ORDER BY g2.momento DESC, g2.ordem DESC
-) AS gag
--- 4. primeira saida da Virtual TI depois de E
-CROSS APPLY (
-    SELECT TOP (1) g3.momento, g3.ordem
-    FROM #Virt_LinhaGrupo AS g3
-    WHERE g3.id = e.id
-      AND g3.na_virtual = 0
-      AND (g3.momento > e.momento OR (g3.momento = e.momento AND g3.ordem > e.ordem))
-    ORDER BY g3.momento, g3.ordem
-) AS sai
 WHERE e.na_virtual = 1
-  AND e.na_virtual_antes = 0          -- 1. entrada vinda de outro grupo
-  AND se.agendado = 1                 -- 2. chegou em 'Agendado'
-  AND gag.na_virtual = 0              -- 3. agendado fora da Virtual TI
-  AND e.momento < c.inicio_epoch      -- 4. entrada antes do Inicio...
-  AND sai.momento < c.inicio_epoch    --    ...e saida tambem
-  AND EXISTS (                        -- 5. reentrada depois da saida, ate o Inicio
-        SELECT 1
-        FROM #Virt_LinhaGrupo AS g4
-        WHERE g4.id = e.id
-          AND g4.na_virtual = 1
-          AND (g4.momento > sai.momento OR (g4.momento = sai.momento AND g4.ordem > sai.ordem))
-          AND g4.momento <= c.inicio_epoch
-  );
+  AND e.na_virtual_antes = 0          -- entrada vinda de outro grupo
+  AND se.agendado = 1;                -- ja estava em 'Agendado'
 CREATE UNIQUE CLUSTERED INDEX IX_Virt_AgPrevio ON #Virt_AgPrevio (id);
 
 -- Trechos de posse ate o marco: R = ate o Inicio (resposta); T = ate a
@@ -1230,12 +1190,22 @@ SELECT
     CASE WHEN @DataReferencia = N'FECHAMENTO'
          THEN COALESCE(gi.grupo_ultima_transferencia, gi.grupo_inicial)
          ELSE COALESCE(gres.grupo_para, gi.grupo_inicial) END AS [Grupo],
-    -- Agendamento durante a posse da Virtual TI (antes [Houve Agendamento],
-    -- [Agendado pela Virtual TI] e [Agendado na Virtual TI]; so o nome mudou): houve ao menos uma transicao com DESTINO 'Agendado' (em qualquer
+    -- Agendamento na posse da Virtual TI (antes [Houve Agendamento],
+    -- [Agendado pela Virtual TI], [Agendado na Virtual TI] e [Agendamento
+    -- durante a posse da Virtual TI]; so o nome mudou): houve ao menos uma transicao com DESTINO 'Agendado' (em qualquer
     -- registro de status do act_log) feita com o chamado sob responsabilidade
-    -- da Virtual TI, com o mesmo criterio de posse do Inicio. Chamado que ja
-    -- chega agendado, sem novo agendamento na posse, fica 'Não'. Informativo:
-    -- nao muda tempo, excesso nem indice.
+    -- da Virtual TI. Chamado que ja chega agendado, sem novo agendamento na
+    -- posse, fica 'Não'. Informativo: nao muda tempo, excesso nem indice.
+    -- Revisao complementar de 2026-12-10: eventos gravados no mesmo segundo de
+    -- uma transferencia de grupo pertencem ao grupo de DESTINO. Um agendamento
+    -- gravado no mesmo segundo da ENTRADA na Virtual TI conta como na posse
+    -- (entrada <= evento); um gravado no mesmo segundo da SAIDA nao conta (a
+    -- saida no intervalo [entrada, evento] continua excluindo). Antes a entrada
+    -- precisava ser estritamente anterior, como no criterio do Inicio, que NAO
+    -- foi alterado. Caso de referencia: SDM 1731978, agendamento de 15/09/2026
+    -- 12:19:47 (act_log 26072519) gravado com a transferencia para a Virtual TI
+    -- (26072521) -> 'Sim'; o de 12:42:45 (26072688), gravado com a devolucao ao
+    -- COI (26072690), pertence ao COI.
     CASE WHEN EXISTS (
             SELECT 1
             FROM #Virt_Log AS l
@@ -1248,7 +1218,7 @@ SELECT
                     FROM #Virt_Movimento AS e
                     WHERE e.id = l.id
                       AND e.movimento = 'E'
-                      AND e.momento < l.system_time
+                      AND e.momento <= l.system_time
                       AND NOT EXISTS (
                             SELECT 1
                             FROM #Virt_Movimento AS s
@@ -1258,11 +1228,16 @@ SELECT
                               AND s.momento <= l.system_time
                       )
               )
-         ) THEN N'Sim' ELSE N'Não' END AS [Agendamento durante a posse da Virtual TI],
-    -- Houve transferencia para a Virtual TI com status Agendado (antes
-    -- [Agendamento Previo com Reentrada] e [Retorno apos agendamento de outro
-    -- grupo]): bloco [9.1], com as 5 condicoes, nao so a transferencia. Informativo e independente da coluna anterior.
-    CASE WHEN ap.id IS NOT NULL THEN N'Sim' ELSE N'Não' END AS [Houve transferência para a Virtual TI com status Agendado],
+         ) THEN N'Sim' ELSE N'Não' END AS [Agendamento na posse da Virtual TI],
+    -- Transferido a Virtual TI em Agendado (antes [Agendamento Previo com
+    -- Reentrada], [Retorno apos agendamento de outro grupo] e [Houve
+    -- transferencia para a Virtual TI com status Agendado]): bloco [9.1]; desde
+    -- 2026-12-10 basta a entrada vinda de outro grupo com o chamado ja em
+    -- 'Agendado' num segundo anterior ao da entrada (sem as antigas condicoes
+    -- de saida e reentrada antes do Inicio e, desde a revisao complementar,
+    -- sem a condicao do agendamento no mesmo segundo). Informativo e
+    -- independente da coluna anterior.
+    CASE WHEN ap.id IS NOT NULL THEN N'Sim' ELSE N'Não' END AS [Transferido à Virtual TI em Agendado],
     -- Data de Encerramento Virtual TI: bloco [6.3]. Nao e o fechamento (close_date)
     -- nem substitui a Resolucao.
     m.encerramento_virtual AS [Data de Encerramento Virtual TI],
@@ -1361,8 +1336,8 @@ SELECT
     [Justificativa],
     [Situação Meta Resolução],
     [Grupo],
-    [Agendamento durante a posse da Virtual TI],
-    [Houve transferência para a Virtual TI com status Agendado],
+    [Agendamento na posse da Virtual TI],
+    [Transferido à Virtual TI em Agendado],
     [Data de Encerramento Virtual TI],
     [Tempo Total Virtual TI]
 FROM #Virt_Saida
