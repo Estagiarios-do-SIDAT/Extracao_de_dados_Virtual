@@ -21,6 +21,10 @@
 // Privacidade: SharePoint e SQL Server como Organizacional. Tudo fica num
 // unico passo (Fonte) para o firewall de privacidade avaliar as duas fontes na
 // mesma particao; nao separe os passos, senao volta o erro Formula.Firewall.
+//
+// Atualizacao incremental: este .m usa os parametros RangeStart e RangeEnd
+// (Gerenciar Parametros > Novo, tipo Data/Hora). Crie os dois ANTES de colar.
+// Coluna da particao: Data/Hora Fechamento.
 // =============================================================================
 let
     // ============================================================================
@@ -288,6 +292,23 @@ DECLARE @HojeBrasil date = CONVERT(date, DATEADD(HOUR, -3, SYSUTCDATETIME()));
 DECLARE @DataInicio datetime2(0) =
     CONVERT(datetime2(0), DATEADD(MONTH, -@CoberturaMeses, DATEFROMPARTS(YEAR(@HojeBrasil), MONTH(@HojeBrasil), 1)));
 DECLARE @DataFim datetime2(0) = CONVERT(datetime2(0), DATEADD(DAY, 1, @HojeBrasil));
+
+-- Atualizacao incremental: o Power BI executa esta consulta uma vez por
+-- particao mensal e informa @RangeStart e @RangeEnd (parametros RangeStart e
+-- RangeEnd, horario do Brasil, semiabertos). A selecao fica na intersecao da
+-- particao com a janela acima: nenhuma particao traz chamado fora da janela,
+-- e o Desktop (RangeStart/RangeEnd largos) mostra exatamente a janela.
+-- A particao e pela data de fechamento; com N'RESOLUCAO' a coluna da
+-- particao teria de mudar junto (linha abaixo), por isso a consulta para.
+-- COLUNA DA PARTICAO: Data/Hora Fechamento
+IF @DataReferencia <> N'FECHAMENTO'
+    THROW 50010, N'Atualizacao incremental: a particao e pela Data/Hora Fechamento; use @DataReferencia = N''FECHAMENTO'' ou troque a coluna da particao.', 1;
+DECLARE @ParticaoInicio datetime2(0) = CONVERT(datetime2(0), @RangeStart);
+DECLARE @ParticaoFim    datetime2(0) = CONVERT(datetime2(0), @RangeEnd);
+IF @ParticaoInicio > @DataInicio SET @DataInicio = @ParticaoInicio;
+IF @ParticaoFim    < @DataFim    SET @DataFim    = @ParticaoFim;
+-- Particao fora da janela: periodo vazio, sem levar data alem de 2038 ao epoch.
+IF @DataFim < @DataInicio SET @DataInicio = @DataFim;
 -- <<< PERIODO POWER BI --------------------------------------------------------
 
 -- >>> MOTOR VIRTUAL_TI ---------------------------------------------------------
@@ -1524,7 +1545,17 @@ SELECT
 FROM #Virt_Saida
 ORDER BY [Data/Hora Fechamento], [ID Chamado];
 ",
-            Resultado = Value.NativeQuery(Sql.Database("bdados-14r", "mdb"), SqlTexto, [Feriados = FeriadosJson], [EnableFolding = false])
+            // ---- Particao (atualizacao incremental) --------------------------
+            // RangeStart e RangeEnd sao os parametros do Power BI (DateTime,
+            // horario de Brasilia). O Power BI troca os valores a cada particao;
+            // no Desktop, valem os valores dos parametros.
+            ParticaoInicio = RangeStart,
+            ParticaoFim = RangeEnd,
+            Consulta = Value.NativeQuery(Sql.Database("bdados-14r", "mdb"), SqlTexto, [Feriados = FeriadosJson, RangeStart = ParticaoInicio, RangeEnd = ParticaoFim], [EnableFolding = false]),
+            // O SQL ja filtra pela particao; este filtro, semiaberto e na mesma
+            // coluna (data ou data/hora), garante que nenhuma linha fique em duas
+            // particoes.
+            Resultado = Table.SelectRows(Consulta, each DateTime.From([#"Data/Hora Fechamento"]) >= ParticaoInicio and DateTime.From([#"Data/Hora Fechamento"]) < ParticaoFim)
         in
             Resultado
 in

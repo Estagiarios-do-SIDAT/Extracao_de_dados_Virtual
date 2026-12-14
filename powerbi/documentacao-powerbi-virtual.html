@@ -70,6 +70,7 @@ powerbi/consulta_virtual_ti_power_bi.m     (Power BI: últimos 12 meses + feriad
 <li>SharePoint com <b>Conta organizacional</b> e SQL Server como hoje; as duas fontes como <b>Organizacional</b> (seção 6).</li>
 <li>Privacidade: SharePoint e SQL Server como <b>Organizacional</b>. Credenciais: SQL Server como hoje; SharePoint com conta organizacional. No gateway, permitir fontes de nuvem.</li>
 <li>Depois disso, basta <b>Atualizar</b>. A janela (últimos 12 meses completos + mês corrente, pela data de fechamento) anda sozinha.</li>
+<li>Desde a versão v8, a tabela é carregada em <b>partições mensais</b> (seção 14). Antes de colar o .m, crie os parâmetros <b>RangeStart</b> e <b>RangeEnd</b> (Data/Hora).</li>
 <li>Mudança de regra: alterar a consulta de referência, gerar o .m de novo e colar no Editor Avançado. Mudança de feriado: só o arquivo no SharePoint.</li>
 </ol>
 
@@ -168,6 +169,20 @@ powerbi/consulta_virtual_ti_power_bi.m     (Power BI: últimos 12 meses + feriad
 
 <h2>13. Fora do escopo</h2>
 <div class='ok'>A parte <b>financeira por item contratual</b> (itens 2, 3 e 4 do Edital: valor mensal, abatimento, FAIA e FARC financeiros por item) <b>não</b> é calculada por esta consulta. Ela entrega o índice de cada chamado; a aplicação sobre valores do contrato é feita fora dela.</div>
+
+<h2>14. Atualização incremental</h2>
+<table>
+<tr><th>Item</th><th>Valor</th></tr>
+<tr><td>Coluna da partição</td><td>Data/Hora Fechamento (horário do Brasil)</td></tr>
+<tr><td>Partição</td><td>mês; arquiva 12 meses e relê os 3 mais recentes</td></tr>
+<tr><td>Janela exibida</td><td>a mesma: dia 1 do mês (corrente − 12) até hoje. Cada mês fica inteiro numa partição</td></tr>
+<tr><td>Limites no SQL</td><td>RangeStart e RangeEnd vão como parâmetros; o SQL usa a interseção da partição com a janela</td></tr>
+</table>
+<ul>
+<li>Só com @DataReferencia = FECHAMENTO. Com RESOLUCAO, a consulta para com erro, em vez de carregar o período errado.</li>
+<li>No Service, agende com o fuso <b>(UTC-03:00) Brasília</b>. Em UTC, uma atualização entre 21h e 24h do último dia do mês descarta o mês mais antigo 3 horas antes.</li>
+<li>Partições com mais de 3 meses não são relidas. Reabertura, correção retroativa ou exclusão num chamado antigo só aparecem depois de uma <b>atualização completa</b>, que deve ser feita todo mês depois do fechamento e sempre que houver correção conhecida.</li>
+</ul>
 
 <p class='rodape'>Documentação completa: powerbi/powerbi-query.md e docs/virtual-calculation.md, no repositório Extracao_de_dados_Virtual.</p>
 </div>

@@ -2039,3 +2039,29 @@ Nenhum cálculo foi alterado nesta etapa; COI intacto.
   o `visual.json` do botão e a página ativa ao abrir no Desktop (a página
   inicial continua Início).
 - Novo PBIX: `Painéis\Virtual TI\painel-virtual-atualizado-2026-12-11-v7.pbix`.
+
+### 2026-12-14 — atualização incremental
+
+- **Janela.** A janela já começava no dia 1, confirmado: [dia 1 de 12 meses
+  atrás, amanhã), sobre o fechamento.
+- **Partições.** Mensais por `Data/Hora Fechamento`. Arquiva 12 meses e
+  atualiza 3.
+- **SQL.**
+  - O bloco do Power BI recebe `@RangeStart`/`@RangeEnd` e lê só a interseção
+    da partição com a janela.
+  - Recusa `@DataReferencia` diferente de fechamento, porque a partição é pelo
+    fechamento.
+  - O bloco MOTOR não mudou.
+- **Validação.**
+  - Referência idêntica ao HEAD.
+  - A união das partições é igual à carga completa.
+  - Desktop igual ao SQL: 307 linhas, todas as colunas.
+  - Simulação de 151 dias.
+- **Fuso.** O agendamento no serviço precisa usar o fuso de Brasília. Em UTC,
+  entre 21h e 24h do último dia do mês, o painel mostra 11 meses até a próxima
+  atualização.
+- **Novo PBIX:** `Painéis\Virtual TI\painel-virtual-atualizado-2026-12-14-v8-incremental.pbix`.
+- **Reconciliação (14/12/2026).** 12/2025 a 12/2026 iguais (307 linhas); o
+  controle negativo sem os feriados de 2026 acusou 02, 04, 06 e 11/2026.
+- **Versionamento.** Commit autorizado pelo usuário em 14/12/2026: o SQL, o
+  `.m`, a documentação e `tools/reconciliar_particoes.ps1`.
