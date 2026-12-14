@@ -447,6 +447,8 @@ acima).
 
 A Contagem de cada chamado (24x7 ou Horário TCU) vem do Anexo VII, por Tipo e Prioridade; só os chamados em Horário TCU perdem os dias cadastrados ([`docs/virtual-calculation.md`](../docs/virtual-calculation.md), seções 5 e 6).
 
+**Conferência do calendário (14/12/2026).** 2025 e 2026 estão completos pelas Portarias-TCU publicadas. Para 2027 não havia portaria publicada até 14/12/2026, e nada foi cadastrado: só entram datas com fonte oficial do TCU. A Portaria-TCU nº 152, de 30/09/2026 (BTCU Administrativo nº 182, de 01/10/2026), transferiu o Dia do Servidor de 28/10 para 30/10/2026; o calendário ainda tem 28/10/2026. Efeito medido, sem aplicar: 3 chamados de 10 a 12/2026 mudariam só as horas em Horário TCU; FAIA, FARC e a quantidade de excedidos não mudariam. Outubro de 2026 está entre os 3 meses atualizados pela política até 31/12/2026; depois disso, a correção só chega ao painel com reconciliação ou atualização completa. A correção do calendário aguarda decisão do usuário.
+
 ## 7. Histórico de nomes de coluna (para atualizar o PBIX)
 
 | Data | Antes | Depois |

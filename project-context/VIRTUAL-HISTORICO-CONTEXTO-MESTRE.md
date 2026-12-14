@@ -2063,5 +2063,9 @@ Nenhum cálculo foi alterado nesta etapa; COI intacto.
 - **Novo PBIX:** `Painéis\Virtual TI\painel-virtual-atualizado-2026-12-14-v8-incremental.pbix`.
 - **Reconciliação (14/12/2026).** 12/2025 a 12/2026 iguais (307 linhas); o
   controle negativo sem os feriados de 2026 acusou 02, 04, 06 e 11/2026.
+- **Calendário (14/12/2026).** Sem portaria de 2027 publicada; nada cadastrado.
+  A Portaria-TCU nº 152/2026 (Dia do Servidor de 28/10 para 30/10/2026) ainda não
+  está no calendário: medido, 3 chamados mudariam só as horas TCU. Aguarda
+  decisão do usuário.
 - **Versionamento.** Commit autorizado pelo usuário em 14/12/2026: o SQL, o
   `.m`, a documentação e `tools/reconciliar_particoes.ps1`.
