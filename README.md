@@ -19,9 +19,9 @@ rastreabilidade está em
 
 Fonte oficial do pacote de Edital e anexos (PE 90028/2025, Comprasnet):
 <https://comprasnet.gov.br/ConsultaLicitacoes/download/download_editais_detalhe.asp?coduasg=30001&modprp=5&numprp=900282025>.
-Os feriados vêm do calendário [`docs/feriados.txt`](docs/feriados.txt): a
-cópia do repositório nas consultas de `queries/` e o mesmo arquivo no
-SharePoint no Power BI.
+Os feriados vêm do calendário do TCU guardado na consulta `FeriadosTCU` do
+PBIX (cópia versionada em [`powerbi/FeriadosTCU.m`](powerbi/FeriadosTCU.m)).
+O painel não lê arquivo, SharePoint nem endereço web.
 
 Este repositório atende **somente a Virtual TI** (no SDM, grupo
 `Fornecedores - Virtual`). Decision, Protect4 e COI têm repositórios
@@ -37,16 +37,18 @@ próprios.
 │   └── consulta_virtual_ti_faia_farc.sql           consulta de referência (e fonte do .m)
 ├── powerbi/
 │   ├── consulta_virtual_ti_power_bi.m              A consulta do Power BI (única; gerada da referência)
-│   ├── powerbi-query.md                            documentação do Power BI (SharePoint, período, colunas)
+│   ├── FeriadosTCU.m                               calendário de feriados (cópia da consulta FeriadosTCU do PBIX)
+│   ├── powerbi-query.md                            documentação do Power BI (feriados, período, colunas)
 │   └── documentacao-powerbi-virtual.html           documentação resumida (visual HTML Content)
 ├── tools/
-│   ├── executar_consulta.ps1                       executa queries/ com os feriados do arquivo
+│   ├── executar_consulta.ps1                       executa queries/ com os feriados de powerbi/FeriadosTCU.m
 │   ├── gerar_powerbi_m.ps1                         gera powerbi/*.m a partir do SQL de referência
+│   ├── atualizar_calendario_sql.ps1                copia o calendário para o bloco CALENDARIO PADRAO do SQL
 │   ├── verificar_feriados.ps1                      valida o calendário, a sincronia e se o .m está em dia
 │   └── feriados.ps1                                leitura e validação do calendário (uso interno)
 ├── docs/
 │   ├── virtual-calculation.md                      regras de cálculo e rastreabilidade
-│   └── feriados.txt                                calendário de feriados e pontos facultativos (igual na Virtual TI, Decision e Protect4)
+│   └── historico/                                  textos substituídos (SharePoint, incremental) e o feriados.txt antigo
 ├── project-context/
 │   └── VIRTUAL-HISTORICO-CONTEXTO-MESTRE.md        contexto de manutenção
 ├── support/                                        consultas auxiliares de investigação
@@ -141,13 +143,13 @@ Em resumo:
   (solução registrada). Coluna informativa, sem equivalente no contrato. Não é
   o fechamento (`close_date`) nem substitui a `Data/Hora Resolução`.
 - **Horário TCU:** 08:00–20:00, segunda a sexta, fora dos feriados e pontos
-  facultativos do calendário do TCU (`docs/feriados.txt`, o mesmo da Decision e
-  da Protect4).
+  facultativos do calendário do TCU (consulta `FeriadosTCU`; cópia em
+  `powerbi/FeriadosTCU.m`).
 
 A regra completa está em [`docs/virtual-calculation.md`](docs/virtual-calculation.md).
 
-A consulta recebe os feriados pelo parâmetro `@Feriados`, montado a partir de
-`docs/feriados.txt` pelo script:
+A consulta recebe os feriados pelo parâmetro `@Feriados`, montado pelo script
+a partir de `powerbi/FeriadosTCU.m`:
 
 ```powershell
 .\tools\executar_consulta.ps1 -Consulta .\queries\consulta_virtual_ti_faia_farc.sql -Saida C:\temp\virtual_ti
@@ -155,8 +157,10 @@ A consulta recebe os feriados pelo parâmetro `@Feriados`, montado a partir de
 .\tools\executar_consulta.ps1 -Consulta .\queries\consulta_virtual_ti_faia_farc.sql -GerarSql C:\temp\virtual_ti_ssms.sql
 ```
 
-Aberto direto no SSMS, sem o script, o arquivo falha com *Must declare the
-scalar variable "@Feriados"*: a consulta nunca roda sem feriados. Ela só cria
+Aberto direto no SSMS, sem o script, o arquivo roda com o calendário do bloco
+`CALENDARIO PADRAO` (cópia de `powerbi/FeriadosTCU.m`, gravada por
+`tools/atualizar_calendario_sql.ps1`). Pelo script, esse bloco é retirado e o
+calendário vai só pelo parâmetro: substitui, nunca soma. A consulta só cria
 tabelas temporárias.
 
 ## Consulta do Power BI
@@ -168,32 +172,34 @@ referência pelo `tools/gerar_powerbi_m.ps1`: só o período muda (janela móvel
 dos últimos `@CoberturaMeses` meses, padrão 12, mais o mês corrente). Não
 existe um SQL separado do Power BI para manter em paralelo.
 
-O `.m` lê o `feriados.txt` pelo conector `SharePoint.Files` (Conta
-organizacional, site fixo). A única configuração é `SharePointFeriadosLink`, no
-topo do `.m`: o link do arquivo copiado do SharePoint, de onde saem a pasta e o
-nome.
+O `.m` lê o calendário da consulta `FeriadosTCU` do mesmo PBIX (Consulta Nula,
+não carregada) e o envia ao SQL pelo parâmetro `@Feriados`. Não há arquivo,
+SharePoint, credencial de calendário nem atualização incremental: cada
+atualização carrega a janela inteira.
 
 Documentação: [`powerbi/powerbi-query.md`](powerbi/powerbi-query.md) (arquivos,
-período, colunas, SharePoint, privacidade, gateway, checklist) e
+período, colunas, feriados, carga completa, checklist) e
 [`powerbi/documentacao-powerbi-virtual.html`](powerbi/documentacao-powerbi-virtual.html)
 (resumo para o visual HTML Content).
 
 ## Feriados
 
-Os feriados e pontos facultativos ficam no **calendário**
-[`docs/feriados.txt`](docs/feriados.txt), e não no SQL. É um calendário só, o
-do TCU (Portarias do TCU de cada ano), igual para Virtual TI, Decision e Protect4.
-O arquivo é texto simples, com duas seções: `## Feriados Fixos` (`DD-MM`, valem
+Os feriados e pontos facultativos ficam na consulta **`FeriadosTCU`** do PBIX
+(cópia versionada em [`powerbi/FeriadosTCU.m`](powerbi/FeriadosTCU.m)). É o
+calendário do TCU (Portarias do TCU de cada ano), o mesmo da Decision, A2B e
+Protect4, mas cada PBIX tem a sua cópia. O calendário é texto simples, com duas seções: `## Feriados Fixos` (`DD-MM`, valem
 todo ano) e `## Feriados móveis/diferenciados e pontos facultativos`
 (`DD-MM-AAAA`, valem só no ano). Regras completas em
 [`powerbi/powerbi-query.md`](powerbi/powerbi-query.md), seção 6.
 
-Para incluir um feriado: editar o `feriados.txt` no SharePoint e salvar; a
-próxima atualização do relatório já usa a lista nova, sem mudar o SQL nem
-republicar. Manter igual o `docs/feriados.txt` dos repositórios
-Virtual TI, Decision e Protect4 e a cópia em
-`Documentos e Relatórios/feriados.txt`, e conferir com
-`tools/verificar_feriados.ps1`.
+Para incluir um feriado: no Power BI Desktop, Transformar dados > consulta
+`FeriadosTCU` > Editor Avançado, acrescentar a data, Fechar e aplicar,
+Atualizar e salvar o PBIX (no Service, a mudança só vale depois de publicar o
+PBIX). Depois, copiar a consulta para `powerbi/FeriadosTCU.m`, rodar
+`tools/atualizar_calendario_sql.ps1` e conferir com
+`tools/verificar_feriados.ps1`. Repetir nos outros painéis que usam o
+calendário (Decision, A2B, Protect4). Passo a passo na seção 6 de
+[`powerbi/powerbi-query.md`](powerbi/powerbi-query.md).
 
 ## Como validar
 

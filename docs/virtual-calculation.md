@@ -27,7 +27,7 @@ Duas fontes, com papéis diferentes:
 VIII, IX, X e XI) e `Documentos e Relatórios/Virtual TI/RelacaoItens03000105900282025000.pdf`.
 
 A população vem só do SDM. Os feriados vêm do calendário
-[`docs/feriados.txt`](feriados.txt) (seção 5). A consulta não calcula abatimento financeiro por
+`FeriadosTCU` (cópia em [`powerbi/FeriadosTCU.m`](../powerbi/FeriadosTCU.m); seção 5). A consulta não calcula abatimento financeiro por
 item contratual (seção 11).
 
 ---
@@ -264,17 +264,21 @@ Exemplo (SDM 1697694):
 
 ## 5. Calendário
 
-Os feriados e pontos facultativos vêm do calendário
-[`docs/feriados.txt`](feriados.txt): o calendário do TCU, o mesmo da Decision
-e da Protect4. O bloco `[2]` do motor
+Os feriados e pontos facultativos vêm do calendário do TCU guardado na
+consulta `FeriadosTCU` do PBIX (cópia versionada em
+[`powerbi/FeriadosTCU.m`](../powerbi/FeriadosTCU.m)), o mesmo da Decision, A2B
+e Protect4. O bloco `[2]` do motor
 recebe a lista no parâmetro `@Feriados`, valida cada data e monta
 `#Virt_Feriado` (datas únicas, `AAAA-MM-DD`) e `#Virt_FeriadoAnual` (fixos,
 `MM-DD`, todo ano). Quem preenche `@Feriados`: `tools/executar_consulta.ps1`
 (consulta de referência) e `powerbi/consulta_virtual_ti_power_bi.m`
-(Power BI, a partir do SharePoint; ver `powerbi/powerbi-query.md`). Sem `@Feriados`, ou com lista vazia ou
-inválida, a consulta para com erro: nunca calcula com zero feriados.
+(Power BI, a partir da consulta `FeriadosTCU`; ver `powerbi/powerbi-query.md`).
+Executado sozinho (SSMS), o SQL usa o bloco `CALENDARIO PADRAO`, cópia de
+`powerbi/FeriadosTCU.m` gravada por `tools/atualizar_calendario_sql.ps1`. Com
+lista vazia ou inválida, a consulta para com erro: nunca calcula com zero
+feriados.
 
-- Uma data do arquivo **não é dia útil**: fica fora do Horário TCU (3.1.13).
+- Uma data do calendário **não é dia útil**: fica fora do Horário TCU (3.1.13).
   Não existe contagem parcial de dia: um dia útil vale das 08:00 às 20:00
   inteiro.
 - Sábado e domingo nunca estão no Horário TCU.
@@ -809,7 +813,7 @@ Comprasnet (<https://comprasnet.gov.br/ConsultaLicitacoes/download/download_edit
 | Fatores FAIA e FARC | Anexo VII | Tabela 2 | bloco `[1]`, `FatorFAIA`, `FatorFARC` |
 | Horário TCU: 8h–20h, seg–sex, dias úteis | Anexo VII | 3.1.13 | blocos `[2]` (feriados) e `[8]` (`#Virt_DiaUtil`) |
 | 24x7: 00:00:00–23:59:59, ininterrupto | Anexo VII | 3.1.14 | bloco `[11]`: excesso sobre o tempo corrido |
-| Feriados e pontos facultativos | Portarias do TCU | — | `docs/feriados.txt` → `@Feriados`, bloco `[2]` |
+| Feriados e pontos facultativos | Portarias do TCU | — | `FeriadosTCU` (`powerbi/FeriadosTCU.m`) → `@Feriados`, bloco `[2]` |
 | Excesso por chamado | Anexo VII | 1.3.1, 1.3.2, Equações 1 e 4 | bloco `[11]`, `exc_resp_s`, `exc_sol_s` |
 | Índice = excesso × fator | Anexo VII | Equações 2 e 5 | bloco `[11]`, `indice_faia`, `indice_farc` |
 | Colunas do relatório analítico | Anexo VII | 6.19 | mapa da seção 8 |

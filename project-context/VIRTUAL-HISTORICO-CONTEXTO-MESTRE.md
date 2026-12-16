@@ -2069,3 +2069,13 @@ Nenhum cálculo foi alterado nesta etapa; COI intacto.
   decisão do usuário.
 - **Versionamento.** Commit autorizado pelo usuário em 14/12/2026: o SQL, o
   `.m`, a documentação e `tools/reconciliar_particoes.ps1`.
+
+### 2026-12-15 — carga completa (sem atualização incremental) e feriados no PBIX
+
+- **Incremental removido.** Sem política de atualização, sem `RangeStart`/`RangeEnd`, uma partição de importação por tabela. Janela: dia 1 do mês de 12 meses atrás até amanhã, pela data de fechamento. Texto anterior em `docs/historico/atualizacao-incremental-ate-2026-12-15.md`.
+- **Conferência local (Desktop, atualização convencional).** `Consulta` 310 linhas (fechamentos de 01/12/2025 a 15/12/2026), igual ao SQL com o bloco PERIODO POWER BI (42 colunas; só caixa de `Resumo` em 2 chamados). PBIX reaberto: sem política.
+- **PBIX:** `Painéis/Virtual TI/painel-virtual-carga-completa-sem-incremental-2026-12-15.pbix` (o anterior não foi alterado).
+- **Feriados no PBIX (FeriadosTCU).** O calendário saiu do SharePoint: cada PBIX tem a consulta Nula `FeriadosTCU` (não carregada) com o texto do calendário, enviado ao SQL no parâmetro `@Feriados`. Nenhuma consulta lê arquivo, pasta, SharePoint ou endereço web. Cópia versionada em `powerbi/FeriadosTCU.m`; os SQL de `queries/` têm o bloco `CALENDARIO PADRAO` (cópia para execução avulsa no SSMS, gravada por `tools/atualizar_calendario_sql.ps1`). `docs/feriados.txt` e o texto do SharePoint foram para `docs/historico/`. Calendário sem alteração de datas: a divergência da Portaria-TCU nº 152/2026 (28/10 → 30/10) e a falta de 2027–2028 continuam pendentes de decisão.
+- **Equivalência.** Consulta antiga × nova (parâmetro) × avulsa (bloco embutido): iguais.
+- **Testes do calendário (cópias fora do repositório, na Virtual TI).** Acrescentar um dia útil mudou só horas do Horário TCU (13 chamados, nenhum 24x7); retirar um dia mudou 2 chamados, só no Horário TCU; data inválida, repetida, seção desconhecida, calendário sem datas e arquivo ausente param com a linha do problema; num PBIP de teste, data inválida em `FeriadosTCU` falhou a atualização antes de consultar o banco. Nenhuma data de teste ficou em PBIX, SQL ou repositório.
+- **Republicação no Service:** roteiro documentado em `powerbi/powerbi-query.md`; **não executada**.

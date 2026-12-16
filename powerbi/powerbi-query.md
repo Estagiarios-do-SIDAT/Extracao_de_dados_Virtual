@@ -14,7 +14,7 @@ mecânica operacional preservada. Versão resumida, para o visual HTML Content:
 
 | Arquivo | Papel |
 |---|---|
-| [`powerbi/consulta_virtual_ti_power_bi.m`](consulta_virtual_ti_power_bi.m) | **a consulta do Power BI** (a única): Power Query M que lê o `feriados.txt` no SharePoint, valida, monta `@Feriados` e executa o SQL. É o arquivo que se cola no Editor Avançado |
+| [`powerbi/consulta_virtual_ti_power_bi.m`](consulta_virtual_ti_power_bi.m) | **a consulta do Power BI** (a única): Power Query M que lê o calendário da consulta `FeriadosTCU` do PBIX, valida, monta `@Feriados` e executa o SQL. É o arquivo que se cola no Editor Avançado |
 | [`queries/consulta_virtual_ti_faia_farc.sql`](../queries/consulta_virtual_ti_faia_farc.sql) | **consulta de referência** e fonte do `.m`. Executada pelo `tools/executar_consulta.ps1` para testes e conferências; não se cola no Power BI |
 | [`powerbi/documentacao-powerbi-virtual.html`](documentacao-powerbi-virtual.html) | documentação resumida para o visual HTML Content |
 
@@ -25,7 +25,7 @@ consulta de referência:
 queries/consulta_virtual_ti_faia_farc.sql   (referência: período fixo + período do Power BI comentado)
         │  tools/gerar_powerbi_m.ps1
         ▼
-powerbi/consulta_virtual_ti_power_bi.m      (Power BI: período móvel, feriados do SharePoint)
+powerbi/consulta_virtual_ti_power_bi.m      (Power BI: período móvel, feriados da consulta FeriadosTCU)
 ```
 
 O gerador tira do SQL o bloco `PERIODO REFERENCIA` (datas digitadas) e ativa o
@@ -45,13 +45,14 @@ SHA256 do bloco `MOTOR VIRTUAL_TI` (fim de linha LF), para conferência:
 
 ## 2. Como usar no Power BI
 
-0. Antes de colar: *Gerenciar Parâmetros → Novo* `RangeStart` e `RangeEnd`, tipo
-   Data/Hora (no Desktop, 01/01/2020 e 01/01/2100). Ver seção 9.
+0. Antes de colar: crie a consulta do calendário. *Nova Fonte → Consulta Nula →
+   Editor Avançado*, cole `powerbi/FeriadosTCU.m`, renomeie para `FeriadosTCU`
+   e desmarque *Habilitar carga* (seção 6). Não há parâmetros `RangeStart` e
+   `RangeEnd` (seção 9).
 1. *Página Inicial → Nova Fonte → Consulta Nula → Editor Avançado*.
 2. Colar `powerbi/consulta_virtual_ti_power_bi.m` **inteiro**.
-3. Conferir `SharePointFeriadosLink`, no topo do `.m`: o link do
-   `feriados.txt` oficial no SharePoint, já preenchido (seção 6).
-4. Credenciais e privacidade (seção 6).
+3. Não há link nem arquivo a configurar: o `.m` lê `FeriadosTCU`.
+4. Credenciais: só o SQL Server, como hoje.
 
 É uma consulta só no modelo, com um resultado (as duas Contagens juntas). Para
 separar as Contagens no relatório, filtre pela coluna `Contagem`.
@@ -155,13 +156,26 @@ A planilha `analysis/virtual-query-report-analysis.xlsx` pode ser usada para
 reconciliar os SDMs do resultado com os relatórios da Virtual TI. Ela não
 interfere nos cálculos nem na população.
 
-## 6. Feriados e SharePoint
+## 6. Feriados no painel (FeriadosTCU)
 
-O calendário de feriados e pontos facultativos do TCU fica no arquivo
-`feriados.txt`, e não no SQL. É o mesmo para Virtual TI, Decision e Protect4. Esta
-seção é a referência completa do arquivo e da leitura pelo Power BI; o próprio
-arquivo traz só um resumo de cinco linhas, para que as datas fiquem logo no
-início.
+Desde 15/12/2026 o calendário de feriados e pontos facultativos do TCU fica
+**dentro do PBIX**, numa consulta do Power Query chamada **`FeriadosTCU`**
+(Consulta Nula, não carregada no modelo). Ela devolve o texto do calendário, no
+mesmo formato do antigo `feriados.txt`. Nenhuma consulta do painel lê arquivo,
+pasta, SharePoint ou endereço web; não há credencial nem fonte de nuvem para o
+calendário. A leitura antiga pelo SharePoint está registrada em
+[`docs/historico/feriados-sharepoint-ate-2026-12-14.md`](../docs/historico/feriados-sharepoint-ate-2026-12-14.md).
+
+### Onde fica o calendário
+
+| Cópia | Quem usa |
+|---|---|
+| consulta `FeriadosTCU` do PBIX da Virtual TI | **o painel**: a consulta do relatório lê esse texto a cada atualização |
+| [`powerbi/FeriadosTCU.m`](FeriadosTCU.m) | cópia versionada da consulta; `tools/executar_consulta.ps1` e `tools/verificar_feriados.ps1` leem dela |
+| bloco `-- >>> CALENDARIO PADRAO` … `-- <<< CALENDARIO PADRAO` dos SQL de `queries/` | só o SQL executado sozinho (SSMS); gerado de `powerbi/FeriadosTCU.m` por `tools/atualizar_calendario_sql.ps1` |
+
+Cada PBIX tem a **sua** cópia (Virtual TI, Decision, A2B e Protect4; o COI não usa calendário).
+Alterar um painel não altera os outros.
 
 ### Para que serve
 
@@ -203,9 +217,11 @@ nacional. A Páscoa cai sempre num domingo e não é cadastrada.
 
 ### Formato do arquivo (contrato de leitura)
 
-O `.m` do Power BI e o `tools/feriados.ps1` (usado pelo
-`verificar_feriados.ps1` e pelo `executar_consulta.ps1`) aplicam as mesmas
-regras e dão o mesmo resultado para o mesmo arquivo. Cada linha, sem os espaços
+O `.m` do Power BI (sobre o texto da consulta `FeriadosTCU`) e o
+`tools/feriados.ps1` (usado pelo `verificar_feriados.ps1`, pelo
+`executar_consulta.ps1` e pelo `atualizar_calendario_sql.ps1`, sobre
+`powerbi/FeriadosTCU.m`) aplicam as mesmas regras e dão o mesmo resultado para
+o mesmo calendário. Cada linha, sem os espaços
 das pontas, é classificada assim:
 
 | Linha (exemplo) | Como é lida |
@@ -225,9 +241,9 @@ Por isso:
 - **o rótulo de ano começa com a palavra "Ano"** (`Ano de 2027.`). A linha
   `2027.` sozinha interrompe a atualização;
 - não renomeie, traduza nem crie títulos de seção;
-- salve em **UTF-8** (com ou sem BOM). UTF-16, ou ANSI (Windows-1252) com
-  acentos, são rejeitados. Quebras de linha CRLF ou LF funcionam igual;
-- o arquivo precisa ter pelo menos uma data;
+- `powerbi/FeriadosTCU.m` fica em **UTF-8**; dentro do PBIX o texto é da
+  própria consulta. Quebras de linha CRLF ou LF funcionam igual;
+- o calendário precisa ter pelo menos uma data;
 - um feriado fixo em `29-02` só valeria nos anos bissextos.
 
 Um ano sem nenhuma data com ano cadastrada **não** dá erro: nesse ano só os
@@ -235,213 +251,74 @@ feriados fixos saem do Horário TCU, e a Paixão de Cristo e os pontos
 facultativos contam como dias úteis. Por isso o ano novo precisa ser cadastrado
 assim que a Portaria for publicada.
 
-### Formato antigo (três seções) e ordem segura de troca
+### Como o Power BI usa o calendário
 
-No formato anterior, as datas de um ano ficavam em duas seções separadas:
-`## Feriados móveis/diferenciados` (Paixão de Cristo) e `## Pontos Facultativos`.
-Os leitores (`.m` e `tools/feriados.ps1`) **ainda aceitam esse formato**, para
-que um painel já atualizado com o `.m` novo continue funcionando enquanto o
-`feriados.txt` do SharePoint não for trocado. Os dois formatos entregam ao SQL a
-mesma lista de datas; muda só a descrição de cada data, que não entra em nenhum
-cálculo (aparece apenas no diagnóstico opcional da consulta de referência da
-Decision). Não vale misturar: um arquivo com
-`## Feriados móveis/diferenciados e pontos facultativos` **e** alguma das duas
-seções antigas é erro, assim como repetir qualquer seção.
+1. `FeriadosTCU` devolve o texto do calendário, entre aspas.
+2. A consulta do relatório (`.m`) lê esse texto e valida linha a linha com as
+   regras acima. Qualquer erro interrompe a atualização com
+   `Calendario FeriadosTCU invalido: ...` e a linha do problema; o SQL nem é
+   executado.
+3. A lista vai ao SQL no **parâmetro** `@Feriados`, em JSON (`DD-MM` → `MM-DD`,
+   `DD-MM-AAAA` → `AAAA-MM-DD`), por `Value.NativeQuery`. Antes de enviar, o
+   `.m` retira do SQL o bloco `CALENDARIO PADRAO` (o calendário embutido para o
+   SSMS). Nada do calendário é concatenado no texto SQL.
+4. O SQL confere o formato de novo e monta as duas listas: dias e meses que
+   valem todo ano e datas que valem uma vez.
 
-Ordem segura:
+`FeriadosTCU` não acessa nenhuma fonte de dados: não há credencial nem nível de
+privacidade a configurar para ela, e a única fonte da consulta continua sendo o
+SQL Server (`bdados-14r`, `mdb`).
 
-1. Publicar nos repositórios os leitores que aceitam os dois formatos.
-2. A equipe responsável atualiza a consulta de cada painel (Virtual TI,
-   Decision e Protect4) com o `.m` novo e confirma uma atualização bem-sucedida.
-3. Só depois, substituir o `feriados.txt` do SharePoint pelo formato de duas
-   seções.
+**O SQL executado sozinho.** Os arquivos de `queries/` rodam no SSMS sem
+preparo: o bloco `CALENDARIO PADRAO` declara `@Feriados` com o calendário de
+`powerbi/FeriadosTCU.m`. Quando o Power BI ou o `tools/executar_consulta.ps1`
+executam o SQL, o bloco é retirado e o calendário chega como parâmetro. As três
+formas (SQL antigo com o `feriados.txt`, parâmetro `FeriadosTCU` e bloco
+embutido) deram o mesmo resultado, linha a linha e coluna a coluna, em
+15/12/2026 (auditoria em `Documentos e Relatórios/Auditorias/2026-12-15/`).
 
-Enquanto algum painel ainda usar o `.m` anterior, o arquivo do SharePoint deve
-continuar com três seções: o leitor anterior não reconhece a seção nova, e a
-atualização desse painel falharia com "seção desconhecida".
+### Alterar datas ou cadastrar um ano novo
 
-### Onde ficam as cópias
-
-| Cópia | Quem usa |
-|---|---|
-| SharePoint, site `EstgioSidatTCU`, biblioteca *Documentos Compartilhados*, pasta `Atividades Avulsas/Indicadores e Relatórios de Serviços/Documentos e Relatórios/` | **o Power BI** (os três relatórios) |
-| `docs/feriados.txt` dos repositórios Virtual TI, Decision e Protect4 | consultas executadas pelo repositório (`tools/executar_consulta.ps1`) e o verificador |
-| `Documentos e Relatórios/feriados.txt` (pasta de trabalho, fora do Git) | referência; conferida pelo verificador |
-
-As cópias do repositório e a de `Documentos e Relatórios` devem ser idênticas;
-o `tools/verificar_feriados.ps1` confere. **Publicar no GitHub não atualiza o
-SharePoint**, e editar no SharePoint não atualiza o repositório: as duas pontas
-são atualizadas à mão. O mesmo site também guarda cópias sincronizadas dos
-repositórios (`Repositórios/Extracao_de_dados_*/docs/feriados.txt`); o Power BI
-não as lê, porque a consulta exige a pasta do link.
-
-### Cadastrar um ano novo ou alterar datas
-
-1. Confirme as datas na Portaria do ano (e nas que a alterarem).
-2. Edite o `docs/feriados.txt` de um dos repositórios:
-   - **Feriados Fixos:** nada a fazer; já valem para o ano novo (só muda se a
-     Portaria criar um feriado nacional fixo novo);
-   - na seção `## Feriados móveis/diferenciados e pontos facultativos`,
-     acrescente `Ano de AAAA.` e, abaixo, todas as datas daquele ano (feriado
-     nacional de data variável e pontos facultativos juntos), de preferência
-     em ordem cronológica;
-   - Portaria que altere o calendário durante o ano: incluir, corrigir ou
-     apagar a data;
-   - não cadastre ano futuro antes da Portaria; não apague anos anteriores
-     (chamados antigos continuam sendo calculados com eles).
-3. Copie o arquivo para o `docs/feriados.txt` dos outros dois repositórios e
-   para `Documentos e Relatórios/feriados.txt`.
-4. Valide em qualquer um dos repositórios: `.\tools\verificar_feriados.ps1`.
-   Ele lê o arquivo com as regras acima, mostra quantas datas há por seção e
-   por ano, compara as cópias e confere se o `.m` está em dia.
-5. **Substitua o `feriados.txt` na pasta do SharePoint** (mesmo nome, mesma
-   pasta) pelo arquivo validado.
-6. Atualize o relatório no Power BI. Não é preciso mudar o SQL, gerar o `.m` de
-   novo nem republicar o relatório.
-7. Registre a Portaria (número e código de autenticidade) no histórico do
+1. Confirme as datas na Portaria do ano (e nas que a alterarem). Só fonte
+   oficial do TCU; não cadastre ano futuro antes da Portaria e não apague anos
+   anteriores.
+2. No Power BI Desktop, abra o PBIX: **Página Inicial → Transformar dados →**
+   consulta **`FeriadosTCU`** **→ Editor Avançado**.
+3. Edite o texto entre as aspas de `Calendario`: inclua, corrija ou apague a
+   linha da data. Datas com ano vão sob `Ano de AAAA.` da seção
+   `## Feriados móveis/diferenciados e pontos facultativos`; feriado fixo
+   (`DD-MM`) só se a Portaria criar um feriado nacional fixo novo. Não use aspas
+   duplas nem a sequência `#(` no texto.
+4. **Concluído → Fechar e aplicar → Atualizar.** Um erro de digitação
+   interrompe a atualização com a linha do problema; o painel não é calculado
+   com o calendário pela metade.
+5. Salve o PBIX **com nome novo** (não sobrescreva a versão anterior).
+6. Repita nos outros painéis que usam o calendário, se a alteração valer para
+   eles.
+7. No repositório: copie a consulta para `powerbi/FeriadosTCU.m`, rode
+   `.\tools\atualizar_calendario_sql.ps1` (atualiza o bloco embutido dos SQL) e
+   `.\tools\verificar_feriados.ps1` (valida o calendário e confere `.m` e
+   blocos em dia).
+8. Registre a Portaria (número e código de autenticidade) no histórico do
    projeto (`project-context/`).
-
-### Como o Power BI lê o calendário
-
-O cálculo do Horário TCU é feito no SQL Server, que não lê o SharePoint. A
-consulta do Power BI (`.m`) faz a leitura e entrega a lista ao SQL. A **única
-configuração** fica no topo do `.m`, logo abaixo de `let`: o link do
-`feriados.txt` copiado do SharePoint (*Copiar link*, ou o endereço com o
-arquivo aberto).
-
-```powerquery
-SharePointFeriadosLink = "https://tcucloud.sharepoint.com/:t:/r/sites/EstgioSidatTCU/Documentos%20Compartilhados/Atividades%20Avulsas/Indicadores%20e%20Relat%C3%B3rios%20de%20Servi%C3%A7os/Documentos%20e%20Relat%C3%B3rios/feriados.txt?d=w3744a75ddc284a38890b5d9c4af44be3&csf=1&web=1&e=hwfUQM",
-```
-
-1. **O link não é aberto.** Ele serve só para identificar o arquivo: o `.m`
-   separa o caminho com `Uri.Parts` (o que vem depois de `?` é descartado),
-   tira o prefixo de compartilhamento `/:t:/r`, decodifica os `%XX`
-   (`%20` → espaço, `%C3%B3` → `ó`...) e obtém a pasta e o nome:
-
-   | Extraído do link | Valor |
-   |---|---|
-   | Site | `https://tcucloud.sharepoint.com/sites/EstgioSidatTCU` |
-   | Pasta | `https://tcucloud.sharepoint.com/sites/EstgioSidatTCU/Documentos Compartilhados/Atividades Avulsas/Indicadores e Relatórios de Serviços/Documentos e Relatórios/` |
-   | Nome | `feriados.txt` |
-
-2. **A leitura é feita por `SharePoint.Files`, num site fixo:**
-
-   ```powerquery
-   ArquivosSite = SharePoint.Files("https://tcucloud.sharepoint.com/sites/EstgioSidatTCU", [ApiVersion = 15]),
-   ```
-
-   O endereço é **literal** (vem do gerador, `tools/gerar_powerbi_m.ps1`), e
-   não montado a partir do link: o Power BI Service só agenda a atualização
-   de fontes que ele reconhece sem executar a consulta. A credencial é a
-   **Conta organizacional**. Um link de outro site, ou de outro domínio, é
-   erro; para usar outro site, altere `$SiteConexao` no gerador e gere os `.m`
-   de novo.
-3. Ficam só os arquivos com o **nome e a pasta** do link (coluna
-   `[Folder Path]`; sem diferença de maiúsculas e da barra final). O site tem
-   outras cópias com o mesmo nome (dentro de
-   `Repositórios/Extracao_de_dados_*/docs/`); por isso a pasta é obrigatória.
-   Deve sobrar **exatamente um** arquivo. Nenhum: a atualização falha com a
-   lista das pastas do site que têm um arquivo com esse nome. Mais de um: a
-   atualização falha. Nunca se escolhe a primeira linha.
-4. O conteúdo (`[Content]`) é lido como UTF-8 e validado linha a linha com as
-   regras da tabela acima. Qualquer erro, ou nenhuma data, faz a etapa `Fonte`
-   falhar com `Feriados: ...` e o número da linha; o SQL nem é executado.
-5. A lista vai ao SQL no **parâmetro** `@Feriados`, em JSON (`DD-MM` → `MM-DD`,
-   `DD-MM-AAAA` → `AAAA-MM-DD`), por `Value.NativeQuery`. Nada do link nem do
-   arquivo é concatenado no SQL. O SQL confere o formato de novo e monta duas
-   listas: os dias e meses que valem todo ano e as datas que valem uma vez.
-
-**Quando mexer no link:** só se o `feriados.txt` mudar de pasta ou de nome
-(cole o link novo, do mesmo site). Trocar as datas dentro do mesmo arquivo não
-exige mudar o Power Query.
-
-**Links que não servem:** o link curto de compartilhamento
-(`https://tcucloud.sharepoint.com/:t:/s/<site>/<identificador>`) não traz o
-caminho do arquivo, e a consulta recusa (não se adivinha a pasta). O link
-nunca é aberto com `Web.Contents`: com ele, o Power BI Desktop recusou a
-credencial organizacional.
-
-### Configurar no Power BI Desktop
-
-1. Abra a consulta do relatório no Editor do Power Query e clique em
-   *Editor Avançado* (ou, para uma consulta nova: *Página Inicial → Nova
-   Fonte → Consulta Nula → Editor Avançado*). Substitua todo o texto pelo
-   `.m` inteiro. O `.m` não vai no campo *Instrução SQL*.
-2. Confira a linha `SharePointFeriadosLink`: deve ser o link do `feriados.txt`
-   oficial (pasta `Documentos e Relatórios`).
-3. Credenciais (*Arquivo → Opções e configurações → Configurações da fonte de
-   dados*):
-   - SharePoint (`https://tcucloud.sharepoint.com/sites/EstgioSidatTCU`, ou a
-     raiz do tenant): **Conta organizacional → Entrar**, com o usuário do TCU;
-   - SQL Server (`bdados-14r`, `mdb`): a mesma credencial de hoje.
-4. Privacidade das duas fontes: **Organizacional** (*Editar permissões* em
-   cada uma). Não desative os níveis de privacidade.
-5. *Atualizar visualização*. Na primeira vez (e a cada mudança do SQL),
-   aprovar a execução da consulta nativa.
-6. A consulta só carrega se encontrou exatamente um `feriados.txt` na pasta do
-   link e se o arquivo é válido. Se aparecer `Feriados: ...`, a mensagem diz o
-   motivo (link, pasta, linha do arquivo).
-
-**Formula.Firewall:** a leitura do SharePoint e o SQL ficam num único passo
-(`Fonte`); não separe os passos. `SharePointFeriadosLink` é só texto e pode
-ficar no topo.
-
-### Publicar e agendar no Power BI Service
-
-Roteiro para a equipe que publica os relatórios. **Esta configuração ainda não
-foi validada no serviço**; só uma atualização real bem-sucedida confirma.
-
-1. **Publicar:** no Power BI Desktop, com a consulta já atualizada sem erro,
-   *Página Inicial → Publicar* no workspace do relatório (substituindo o
-   conjunto de dados existente).
-2. **SharePoint Online:** no serviço, *conjunto de dados (modelo semântico) →
-   Configurações → Credenciais da fonte de dados* → fonte SharePoint
-   (`https://tcucloud.sharepoint.com/sites/EstgioSidatTCU`) → *Editar
-   credenciais*: método **OAuth2**, nível de privacidade **Organizacional**,
-   entrar com a conta institucional. A credencial é de quem a configura: se
-   essa conta perder o acesso ao site, a atualização falha.
-3. **SQL Server:** mantém a configuração atual (`bdados-14r`, `mdb`), pelo
-   gateway de dados local, com a mesma credencial e privacidade
-   **Organizacional**.
-4. **Gateway e nuvem:** a consulta combina o SharePoint (nuvem) e o SQL Server
-   (local) num único passo, então ela é avaliada pelo gateway. Em
-   *Gerenciar conexões e gateways*, no cluster do gateway, habilitar
-   *Permitir que as fontes de dados de nuvem do usuário sejam atualizadas por
-   este cluster de gateway*; nas configurações do conjunto de dados, mapear o
-   SQL Server para a conexão do gateway e o SharePoint para a conexão de nuvem
-   (OAuth2), conforme o ambiente oferecer.
-5. **Teste manual:** *Atualizar agora* e conferir o *Histórico de atualização*
-   (status *Concluído*). Conferir no relatório o número de chamados.
-6. **Atualização agendada:** configurar o agendamento e, depois da primeira
-   execução agendada, conferir de novo o histórico.
-7. **Erros comuns:**
-   - *contém uma fonte de dados dinâmica* / *não é possível atualizar*: alguém
-     trocou o endereço literal de `SharePoint.Files` ou de `Sql.Database` por
-     um valor calculado; gere o `.m` de novo pelo gerador;
-   - *credenciais inválidas / expiradas* na fonte SharePoint: refazer o login
-     OAuth2 (passo 2);
-   - *Formula.Firewall*: os passos da consulta foram separados; cole o `.m`
-     inteiro de novo;
-   - `Feriados: ...`: problema no link ou no conteúdo do arquivo (a mensagem
-     indica qual).
+9. Para o Power BI Service, republique o PBIX (roteiro na seção "Carga completa
+   (sem atualização incremental)"). O calendário viaja dentro do PBIX: não há
+   arquivo a substituir nem credencial nova.
 
 ### Falhas que interrompem a atualização
 
-Com a mensagem e, quando for o caso, a linha do arquivo:
+Com a mensagem e, quando for o caso, a linha do calendário:
 
-- credencial do SharePoint ausente ou sem acesso ao site;
-- `SharePointFeriadosLink` inválido, de outro site ou sem o caminho do arquivo
-  (link curto `/:t:/s/...`);
-- arquivo não encontrado na pasta do link, ou mais de um arquivo nela;
-- arquivo vazio, sem nenhuma data ou fora de UTF-8;
+- consulta `FeriadosTCU` ausente, renomeada ou que não devolve texto;
+- texto vazio, sem nenhuma data ou com caracteres inválidos;
 - título de seção desconhecido ou repetido, ou seções do formato novo e do
-  antigo no mesmo arquivo;
+  antigo no mesmo texto;
 - data fora do formato, inexistente, repetida ou na seção errada;
 - linha só com números e sinais que não seja uma data válida.
 
-O relatório nunca é calculado com zero feriados. Atenção: uma data com texto na
-mesma linha **não** interrompe a atualização; ela é ignorada (ver o formato,
-acima).
+O relatório nunca é calculado com zero feriados nem volta sozinho a um
+calendário padrão. Atenção: uma data com texto na mesma linha **não** interrompe
+a atualização; ela é ignorada (ver o formato, acima).
 
 ### Onde o calendário pesa neste projeto
 
@@ -484,94 +361,63 @@ dos chamados 24x7, que passaram a mostrar a divisão real em 2026-10-07.
 
 - A consulta cria só tabelas temporárias (`#Virt_*`). Não grava nada no banco.
 - As datas com ano (Paixão de Cristo e pontos facultativos) de cada ano novo
-  precisam ser cadastradas no `feriados.txt`; os feriados fixos já valem todo
-  ano. Não é preciso mudar o SQL nem republicar o relatório.
+  precisam ser cadastradas na consulta `FeriadosTCU` do PBIX (e copiadas para
+  `powerbi/FeriadosTCU.m`); os feriados fixos já valem todo ano. Não é preciso
+  mudar o SQL; o serviço recebe a alteração com a republicação do PBIX.
 - Com `FECHAMENTO`, só entram chamados já fechados: um chamado resolvido e
   ainda não fechado aparece no mês em que for fechado. Com `RESOLUCAO`, ele
   aparece no mês da resolução.
 
-## 9. Atualização incremental
+## 9. Carga completa (sem atualização incremental)
 
-A partir do painel `v8-incremental` (14/12/2026), a tabela `Consulta` é carregada
-em **partições mensais**. A janela não mudou: começa no **dia 1** do mês
-(corrente − `@CoberturaMeses`) e vai até o fim de hoje (seção 3). Como ela começa
-sempre no dia 1, cada partição mensal fica inteira dentro ou inteira fora dela.
-Não é preciso tabela de janela no modelo.
+Desde 15/12/2026 o modelo **não tem atualização incremental**: sem política de
+atualização, sem os parâmetros `RangeStart` e `RangeEnd` e sem partições
+mensais. A tabela `Consulta` tem uma única partição de importação (o `.m` desta
+pasta), e **cada atualização executa a consulta inteira**: do **dia 1** do mês
+(corrente − `@CoberturaMeses`) até o fim de hoje, pela data de fechamento
+(seção 3; o fim exclusivo é amanhã às 00:00, horário de Brasília).
 
-| Item | Valor | Por quê |
-|---|---|---|
-| Grão e chave | um chamado por linha (`ID Chamado`) | Não muda |
-| Coluna da partição | `Data/Hora Fechamento` (`close_date` no horário do Brasil, ao segundo) | É a data que seleciona o chamado com `FECHAMENTO`. O chamado inteiro fica numa partição só, e os tempos continuam calculados sobre a vida inteira |
-| Granularidade | mês | Igual ao passo da janela |
-| Arquivar | 12 meses antes do mês corrente | A janela tem 12 meses inteiros + o mês corrente |
-| Atualizar | 3 meses (corrente e dois anteriores) | Cobre o fechamento recente e o ajuste logo depois dele |
-| Detectar alterações | não | Não vê exclusão nem chamado que sai da partição |
+**Por quê.** Com política incremental, o Power BI Service não deixa baixar o
+PBIX completo do modelo publicado. A carga completa devolve essa possibilidade
+e elimina as diferenças de partições arquivadas (chamado reaberto, correção
+retroativa, exclusão).
 
-**Como o SQL recebe os limites.** O `.m` passa `RangeStart` e `RangeEnd` como
-parâmetros de `Value.NativeQuery` (`@RangeStart` e `@RangeEnd`), sem concatenar
-texto. O bloco `PERIODO POWER BI` faz a interseção da partição com a janela
-(`@DataInicio` e `@DataFim`). O filtro em `close_date` continua em epoch inteiro,
-com `OPTION (RECOMPILE)`.
+**O que não mudou.** Páginas, visuais, medidas, relacionamentos, colunas e seus
+IDs, formatos e indicadores. Saíram só a política e os parâmetros
+`RangeStart`/`RangeEnd`; o `.m` não recebe mais limites de partição.
 
-Partição fora da janela sai vazia, inclusive além de 2038, sem estourar o epoch.
-No Desktop, com 01/01/2020 e 01/01/2100, a interseção carrega exatamente a janela.
-O `.m` repete o filtro semiaberto na coluna da partição. A consulta de referência
-(bloco `PERIODO REFERENCIA`) não mudou.
+**PBIX.** `painel-virtual-carga-completa-sem-incremental-2026-12-15.pbix` (ver
+`Painéis/Virtual TI`). O texto do incremental, como estava, está em
+[`docs/historico/atualizacao-incremental-ate-2026-12-15.md`](../docs/historico/atualizacao-incremental-ate-2026-12-15.md).
 
-**Só `FECHAMENTO`.** As partições são pela data de fechamento. Com
-`@DataReferencia = N'RESOLUCAO'`, a consulta do Power BI para com erro 50010, em
-vez de carregar o período errado. Para usar `RESOLUCAO` com atualização
-incremental, a coluna da partição (`-- COLUNA DA PARTICAO:`) e a política precisam
-mudar juntas.
+### Conferência (15/12/2026)
 
-**Fuso do Service.** O Service decide quais meses existem pela data do fuso da
-atualização agendada. Com o fuso em *(UTC-03:00) Brasília*, os meses coincidem
-com os da janela.
+- **Sem política.** No PBIX salvo e reaberto: nenhuma política de atualização, uma partição de importação por tabela, sem `RangeStart`/`RangeEnd`; única expressão compartilhada: `FeriadosTCU`.
+- **Atualização convencional no Desktop** (botão Atualizar, sem XMLA/TMSL): 464 s de relógio, medidos com outros dois painéis atualizando ao mesmo tempo e consultas de conferência no mesmo servidor; não é o tempo de uma atualização isolada.
+- **Modelo × SQL:** `Consulta` com 310 linhas, fechamentos de 01/12/2025 14:13 a 15/12/2026 08:10. A consulta de `queries/` com o bloco PERIODO POWER BI ativado devolveu as mesmas 310 linhas; as 42 colunas comuns são iguais, exceto maiúsculas/minúsculas de `Resumo` em 2 chamados (o Power BI compara texto sem diferenciar caixa e guarda uma grafia por valor).
+- **Calendário (FeriadosTCU), cópias de teste fora do repositório:** acrescentar um dia útil alterou só as horas no Horário TCU (13 chamados, todos da contagem Horário TCU; nenhum 24x7 mudou; `Tini (h)` e `Tsol (h)` iguais); retirar um dia alterou 2 chamados, também só no Horário TCU; data inválida, data repetida, seção desconhecida, calendário sem datas e arquivo ausente param a execução com a linha do problema. Num PBIP de teste, data inválida em `FeriadosTCU` fez a atualização falhar ("Calendario FeriadosTCU invalido: linha 50: data invalida '31-02-2026'") antes de qualquer consulta ao banco. Nenhuma data de teste ficou nos PBIX, no SQL ou no repositório.
+- **PBIX:** `Painéis/Virtual TI/painel-virtual-carga-completa-sem-incremental-2026-12-15.pbix`. O `painel-virtual.pbix` anterior não foi alterado.
 
-Com o fuso padrão (UTC), ou por XMLA (sempre UTC), uma atualização entre 21h e
-24h do último dia do mês já está no mês seguinte e descarta o mês mais antigo
-com 3 horas de antecedência. Até a próxima atualização, o painel mostra 11 meses
-inteiros + o corrente, **nunca mais** que a janela. Configure o fuso, ou não
-agende atualização nesse horário.
+### Republicação no Power BI Service (roteiro; não executado)
 
-**Mudar a cobertura.** Altere `@CoberturaMeses` e, junto, o "Arquivar" da
-política (mesmo número).
+Nenhuma publicação foi feita nesta etapa. Roteiro para a equipe que publica:
 
-**Dados que mudam depois de carregados.** Partição com mais de 3 meses não é
-relida. Ficam desatualizados, até a próxima carga completa:
+1. No Power BI Desktop, abra o PBIX de carga completa, **Atualizar** e confira
+   os números (seção de conferência deste documento).
+2. **Página Inicial → Publicar** no workspace do painel, **substituindo** o
+   modelo semântico existente. O modelo publicado deixa de ter política
+   incremental; as partições antigas do serviço são descartadas.
+3. No serviço, *modelo semântico → Configurações → Credenciais da fonte de
+   dados*: só o SQL Server (`bdados-14r`, `mdb`), pelo gateway, como hoje. Não há
+   fonte SharePoint nem fonte de nuvem (se ainda aparecer uma credencial antiga
+   de SharePoint, ela não é usada).
+4. *Atualizar agora* e conferir o *Histórico de atualização* (*Concluído*). A
+   primeira atualização já é a carga completa; o tempo esperado é o da medição
+   abaixo, mais a latência do gateway.
+5. Conferir que *Baixar este arquivo* (PBIX completo) está disponível.
+6. Reativar o agendamento existente, se tiver sido pausado, e conferir o
+   histórico depois da primeira execução agendada.
 
-- o chamado reaberto, que fica com a linha antiga e, se fechar de novo, ganha
-  outra linha no mês novo;
-- a correção retroativa de grupo, status, prioridade, log ou parada que altere
-  FAIA ou FARC;
-- a exclusão.
+Validação no Service: **pendente** (só uma atualização real no serviço
+confirma).
 
-`DISTINCTCOUNT` não resolve. Tratamento: **atualização completa mensal**, depois
-do fechamento do mês, e sempre que houver correção conhecida. No Premium ou PPU,
-use XMLA `refresh full`, ou a reconciliação por partição
-(`tools/reconciliar_particoes.ps1 -ArquivoM .\powerbi\consulta_virtual_ti_power_bi.m -Tabela Consulta
--ColunaParticao 'Data/Hora Fechamento'`, que compara cada mês do SQL com o modelo
-e imprime, sem executar, o TMSL das partições divergentes). No Pro, republique e
-atualize: a publicação recria as partições. A validação no Service ainda está
-**pendente**; nenhum agendamento foi criado.
-
-**Conferência** (14/12/2026, banco de produção, só leitura):
-
-- A referência (bloco de período fixo) é idêntica à versão anterior.
-- A consulta do Power BI sem partição é idêntica à anterior.
-- A união das partições mensais é igual à carga completa, por multiconjunto de
-  todas as colunas: sem chamado fora da partição e sem chamado duplicado.
-- Partições de 11/2025, 01/2027 e 2100 saem vazias.
-- **Desktop** (PBIX `painel-virtual-atualizado-2026-12-14-v8-incremental.pbix`,
-  fora do Git):
-  - consulta nativa idêntica à do `.m`; atualização em 160 s;
-  - 307 linhas, iguais ao SQL linha a linha nas 42 colunas;
-  - PA excedido 0, TA excedido 19 e FARC 1 306,86.
-- **Simulação sintética**, 151 dias, sem mudança no SDM: o modelo incremental foi
-  igual à carga completa em todos os dias. Com mudanças em chamados já
-  arquivados, ficou diferente até a reconciliação.
-- **Reconciliação** (14/12/2026, PBIX v8, coluna `Data/Hora Fechamento`, 12/2025
-  a 12/2026, 44 s): os 13 meses iguais, 307 linhas, 42 colunas comparadas
-  (`Status das Metas` é calculada e fica fora). Controle negativo, com um
-  calendário sem os feriados de 2026: DIVERGENTE em 02, 04, 06 e 11/2026, com o
-  comando TMSL impresso.

@@ -41,7 +41,7 @@ pre{font-family:Consolas,monospace;background:#f6f8fa;padding:8px 10px;overflow-
 <p>Os índices saem em <b>pontos percentuais</b>, por chamado. O total de um mês é a soma da coluna Indice FAIA ou Indice FARC no período.</p>
 
 <h2>2. Origem dos dados</h2>
-<p>Base <b>mdb</b> do CA Service Desk Manager, lida <b>somente para leitura</b> (a consulta cria apenas tabelas temporárias). O SQL roda no SQL Server; o Power BI envia o texto da consulta com a lista de feriados lida do SharePoint e importa o resultado.</p>
+<p>Base <b>mdb</b> do CA Service Desk Manager, lida <b>somente para leitura</b> (a consulta cria apenas tabelas temporárias). O SQL roda no SQL Server; o Power BI envia o texto da consulta com a lista de feriados lida da consulta <b>FeriadosTCU</b> do próprio arquivo e importa o resultado.</p>
 <table>
 <tr><th>Tabela do SDM</th><th>Papel</th></tr>
 <tr><td>call_req</td><td>O chamado: tipo, prioridade, status, categoria, resumo, abertura, resolução, fechamento</td></tr>
@@ -54,40 +54,38 @@ pre{font-family:Consolas,monospace;background:#f6f8fa;padding:8px 10px;overflow-
 <h2>3. Estrutura geral</h2>
 <table>
 <tr><th>Arquivo (repositório Extracao_de_dados_Virtual)</th><th>Papel</th></tr>
-<tr><td>powerbi/consulta_virtual_ti_power_bi.m</td><td><b>A consulta do Power BI</b> (a única). Power Query M: lê o feriados.txt no SharePoint, valida, envia a lista ao SQL e executa a consulta</td></tr>
+<tr><td>powerbi/consulta_virtual_ti_power_bi.m</td><td><b>A consulta do Power BI</b> (a única carregada). Power Query M: lê a consulta FeriadosTCU, valida, envia a lista ao SQL e executa a consulta</td></tr>
 <tr><td>queries/consulta_virtual_ti_faia_farc.sql</td><td>Consulta de referência e fonte do .m. Usada para testes; não se cola no Power BI</td></tr>
-<tr><td>docs/feriados.txt</td><td>Calendário de feriados e pontos facultativos (cópia versionada do arquivo do SharePoint)</td></tr>
+<tr><td>powerbi/FeriadosTCU.m</td><td>Calendário de feriados e pontos facultativos: a consulta FeriadosTCU do painel (Consulta Nula, não carregada). O SQL de referência tem uma cópia padrão, gerada por tools/atualizar_calendario_sql.ps1</td></tr>
 <tr><td>tools/gerar_powerbi_m.ps1</td><td>Gera o .m a partir da referência; só o período muda</td></tr>
 </table>
 <pre>queries/consulta_virtual_ti_faia_farc.sql  (referência)
         |  tools/gerar_powerbi_m.ps1
         v
-powerbi/consulta_virtual_ti_power_bi.m     (Power BI: últimos 12 meses + feriados do SharePoint)</pre>
+powerbi/consulta_virtual_ti_power_bi.m     (Power BI: últimos 12 meses + feriados da consulta FeriadosTCU)</pre>
 
 <h2>4. Como atualizar no Power BI</h2>
 <ol>
 <li>Primeira vez: <i>Página Inicial → Nova Fonte → Consulta Nula → Editor Avançado</i> e colar o arquivo <b>consulta_virtual_ti_power_bi.m</b> inteiro.</li>
-<li>SharePoint com <b>Conta organizacional</b> e SQL Server como hoje; as duas fontes como <b>Organizacional</b> (seção 6).</li>
-<li>Privacidade: SharePoint e SQL Server como <b>Organizacional</b>. Credenciais: SQL Server como hoje; SharePoint com conta organizacional. No gateway, permitir fontes de nuvem.</li>
-<li>Depois disso, basta <b>Atualizar</b>. A janela (últimos 12 meses completos + mês corrente, pela data de fechamento) anda sozinha.</li>
-<li>Desde a versão v8, a tabela é carregada em <b>partições mensais</b> (seção 14). Antes de colar o .m, crie os parâmetros <b>RangeStart</b> e <b>RangeEnd</b> (Data/Hora).</li>
-<li>Mudança de regra: alterar a consulta de referência, gerar o .m de novo e colar no Editor Avançado. Mudança de feriado: só o arquivo no SharePoint.</li>
+<li>Antes, crie a consulta <b>FeriadosTCU</b>: Consulta Nula, colar powerbi/FeriadosTCU.m, desmarcar <i>Habilitar carga</i>.</li>
+<li>Credenciais: só o SQL Server, como hoje. Não há conexão com SharePoint nem com arquivo.</li>
+<li>Depois disso, basta <b>Atualizar</b>. A janela (últimos 12 meses completos + mês corrente, pela data de fechamento) anda sozinha. A tabela é lida inteira a cada atualização (carga completa, sem atualização incremental; seção 14).</li>
+<li>Mudança de regra: alterar a consulta de referência, gerar o .m de novo e colar no Editor Avançado. Mudança de feriado: só a consulta FeriadosTCU (seção 5).</li>
 </ol>
 
 <h2>5. Como funciona o calendário</h2>
 <ul>
-<li>O arquivo usado é o <b>feriados.txt</b>: no SharePoint para o painel; a cópia versionada é docs/feriados.txt. É o mesmo calendário do TCU para Virtual TI, Decision e Protect4.</li>
+<li>O calendário fica na consulta <b>FeriadosTCU</b>, dentro do próprio painel; a cópia versionada é powerbi/FeriadosTCU.m. É o mesmo calendário do TCU para Virtual TI, Decision, A2B e Protect4 (cada painel tem a sua cópia). Nenhuma consulta lê arquivo, SharePoint ou endereço web.</li>
 <li>Duas seções: <b>Feriados Fixos</b> (formato DD-MM, valem todo ano) e <b>Feriados móveis/diferenciados e pontos facultativos</b> (formato DD-MM-AAAA, valem só naquele ano). A Paixão de Cristo (feriado nacional) e os pontos facultativos (Carnaval, Quarta-Feira de Cinzas, Corpus Christi, emendas e vésperas) ficam juntos porque têm o mesmo efeito no cálculo; a classificação segue a Portaria do TCU.</li>
 <li>Cada data <b>sozinha na linha</b>: uma data com comentário na mesma linha é ignorada sem aviso. Não crie, renomeie nem traduza os três títulos de seção (linhas que começam com ##).</li>
 <li>Uma data cadastrada fica inteira fora do Horário TCU. Sábado e domingo nunca estão no Horário TCU.</li>
-<li>Para incluir uma data: editar o feriados.txt no SharePoint e salvar. A próxima atualização já usa a lista nova, sem mudar o SQL.</li>
+<li>Para incluir uma data: <i>Transformar dados → FeriadosTCU → Editor Avançado</i>, editar o texto entre aspas de Calendario (ou colar o calendário inteiro, já conferido), <i>Concluído → Fechar e aplicar → Atualizar</i> e salvar. Não é preciso mudar o SQL.</li>
 <li>Data inválida, repetida, fora do formato ou fora da seção certa <b>interrompe a atualização</b> com a linha do problema. O painel nunca é calculado sem feriados.</li>
 </ul>
 
-<h2>6. Calendário no SharePoint</h2>
-<p>O .m lê o feriados.txt pelo conector <b>SharePoint.Files</b> (Conta organizacional), num site fixo. A única configuração, no início do .m (bloco CONFIGURACAO - SHAREPOINT), é o link do arquivo copiado do SharePoint; dele saem a pasta e o nome, e o link não é aberto. A consulta exige exatamente um arquivo com esse nome nessa pasta:</p>
-<pre>SharePointFeriadosLink = link do feriados.txt (Copiar link no SharePoint; formato /:t:/r/sites/...)</pre>
-<div class='alerta'><b>Atenção:</b> publicar no repositório não atualiza o SharePoint. Depois de validar o feriados.txt, substitua o arquivo na pasta do SharePoint (mesmo nome, mesma pasta) e atualize o relatório.</div>
+<h2>6. Calendário dentro do painel</h2>
+<p>A consulta FeriadosTCU devolve só o texto do calendário. A consulta da Virtual TI o valida e envia a lista ao SQL como parâmetro (@Feriados). Calendário vazio, texto que não é calendário, data inválida ou repetida falham a atualização com mensagem.</p>
+<div class='alerta'><b>Atenção:</b> mudar o calendário de um painel não muda os outros. Repita a alteração nos quatro painéis e em powerbi/FeriadosTCU.m dos repositórios.</div>
 
 <h2>7. Contagem: 24x7 e Horário TCU</h2>
 <table>
@@ -170,18 +168,11 @@ powerbi/consulta_virtual_ti_power_bi.m     (Power BI: últimos 12 meses + feriad
 <h2>13. Fora do escopo</h2>
 <div class='ok'>A parte <b>financeira por item contratual</b> (itens 2, 3 e 4 do Edital: valor mensal, abatimento, FAIA e FARC financeiros por item) <b>não</b> é calculada por esta consulta. Ela entrega o índice de cada chamado; a aplicação sobre valores do contrato é feita fora dela.</div>
 
-<h2>14. Atualização incremental</h2>
-<table>
-<tr><th>Item</th><th>Valor</th></tr>
-<tr><td>Coluna da partição</td><td>Data/Hora Fechamento (horário do Brasil)</td></tr>
-<tr><td>Partição</td><td>mês; arquiva 12 meses e relê os 3 mais recentes</td></tr>
-<tr><td>Janela exibida</td><td>a mesma: dia 1 do mês (corrente − 12) até hoje. Cada mês fica inteiro numa partição</td></tr>
-<tr><td>Limites no SQL</td><td>RangeStart e RangeEnd vão como parâmetros; o SQL usa a interseção da partição com a janela</td></tr>
-</table>
+<h2>14. Carga completa</h2>
 <ul>
-<li>Só com @DataReferencia = FECHAMENTO. Com RESOLUCAO, a consulta para com erro, em vez de carregar o período errado.</li>
-<li>No Service, agende com o fuso <b>(UTC-03:00) Brasília</b>. Em UTC, uma atualização entre 21h e 24h do último dia do mês descarta o mês mais antigo 3 horas antes.</li>
-<li>Partições com mais de 3 meses não são relidas. Reabertura, correção retroativa ou exclusão num chamado antigo só aparecem depois de uma <b>atualização completa</b>, que deve ser feita todo mês depois do fechamento e sempre que houver correção conhecida.</li>
+<li>Desde 15/12/2026 o painel <b>não usa atualização incremental</b>: a cada atualização a tabela é lida inteira, de dia 1 do mês (corrente − 12) até hoje, pela data de fechamento. Assim o arquivo completo do painel pode ser baixado do Serviço.</li>
+<li>Uma tabela, uma partição, sem parâmetros RangeStart/RangeEnd. Colunas, medidas, seletor e exportação são os mesmos de antes.</li>
+<li>Reabertura, correção retroativa ou exclusão de um chamado aparecem na próxima atualização.</li>
 </ul>
 
 <p class='rodape'>Documentação completa: powerbi/powerbi-query.md e docs/virtual-calculation.md, no repositório Extracao_de_dados_Virtual.</p>
